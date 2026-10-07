@@ -1,8 +1,9 @@
 <!doctype html>
 <!--
   index.html — 화면 구조
-  [HTML] 화면 뼈대만 있고, 동작은 app.js(카메라·촬영)와 effects.js(AI 효과)가 담당합니다.
+  [HTML] 화면 뼈대만 있고, 동작은 app.js(카메라·촬영·피사체)와 effects.js(AI 효과)가 담당합니다.
   [PWA]  manifest 링크와 아이콘이 있어야 브라우저가 "설치 가능한 앱"으로 인식합니다.
+  배치: 넓은 화면은 왼쪽(카메라·옵션) + 오른쪽(인생네컷 판), 좁은 화면(폰)은 위아래로 쌓임 (style.css)
 -->
 <html lang="ko">
 <head>
@@ -26,71 +27,90 @@
     <button id="install" class="ghost" hidden>앱 설치</button>
   </header>
 
-  <main>
-    <section class="stage">
-      <!-- [Canvas] 사용자가 보는 화면. 카메라 영상 + 배경 + 스티커를 매 프레임 여기에 그림 -->
-      <canvas id="view" aria-label="카메라 미리보기"></canvas>
-      <!-- [Web API] 카메라 스트림을 받는 비디오. 직접 보여 주지 않고 캔버스에 다시 그리는 재료로만 씀
-           playsinline: iOS에서 전체 화면으로 튀어나가지 않게, muted: 자동 재생 허용 조건 -->
-      <video id="video" playsinline muted hidden></video>
-      <div id="count" class="count" hidden></div>       <!-- 카운트다운 숫자 -->
-      <div id="flash" class="flash"></div>               <!-- 촬영 순간 흰 플래시 -->
-      <p id="msg" class="msg">카메라를 켜는 중…</p>     <!-- 카메라 오류 안내 -->
-    </section>
-    <!-- fps, 모델이 쓰는 장치(GPU/CPU), 모델별 처리 시간(ms) -->
-    <p id="status" class="status"></p>
+  <main class="app">
+    <!-- ── 왼쪽: 카메라와 옵션 ── -->
+    <div class="left">
+      <section class="stage">
+        <!-- [Canvas] 사용자가 보는 화면. 카메라 영상 + 배경 + 피사체 + 스티커를 매 프레임 여기에 그림.
+             피사체는 이 위에서 끌어서 옮김 (touch-action: none으로 폰에서 화면 스크롤 대신 드래그) -->
+        <canvas id="view" aria-label="카메라 화면"></canvas>
+        <!-- [Web API] 카메라 스트림을 받는 비디오. 직접 보여 주지 않고 캔버스에 다시 그리는 재료로만 씀
+             playsinline: iOS에서 전체 화면으로 튀어나가지 않게, muted: 자동 재생 허용 조건 -->
+        <video id="video" playsinline muted hidden></video>
+        <!-- 고른 피사체 둘레 점선 (캔버스 밖 요소라 촬영 사진에는 찍히지 않음) -->
+        <div id="sel" class="sel" hidden></div>
+        <div id="count" class="count" hidden></div>       <!-- 카운트다운 숫자 -->
+        <div id="flash" class="flash"></div>               <!-- 촬영 순간 흰 플래시 -->
+        <p id="msg" class="msg">카메라를 켜는 중…</p>     <!-- 카메라 꺼짐·오류 안내 -->
+        <!-- 카메라 켜기/끄기 ([Web API] MediaStreamTrack.stop으로 카메라 장치를 실제로 놓아줌) -->
+        <button id="cam" class="cam" aria-pressed="true">카메라 끄기</button>
+      </section>
+      <!-- fps, 모델이 쓰는 장치(GPU/CPU), 모델별 처리 시간(ms) -->
+      <p id="status" class="status"></p>
 
-    <!-- 찍은 네 컷 미리보기 -->
-    <ol id="thumbs" class="thumbs" aria-label="찍은 사진"><li></li><li></li><li></li><li></li></ol>
+      <!-- 옵션: 줄마다 data-group(옵션 이름), 버튼마다 data-v(값). 선택 상태는 aria-pressed로 표시
+           data-lock: 네 컷을 찍는 도중에는 바꿀 수 없는 옵션 (배치·프레임·타이머·처리) -->
+      <section class="controls">
+        <div class="row" data-group="bg"><span>배경</span>
+          <button data-v="none" aria-pressed="true">원본</button>
+          <button data-v="blur">흐림</button>
+          <button data-v="pastel">파스텔</button>
+          <button data-v="studio">스튜디오</button>
+        </div>
+        <div class="row" data-group="sticker"><span>스티커</span>
+          <button data-v="none" aria-pressed="true">없음</button>
+          <button data-v="cat">고양이</button>
+          <button data-v="glasses">안경</button>
+          <button data-v="blush">볼터치</button>
+        </div>
+        <!-- 피사체: 사진을 올리면 사람만 자동으로 오려 화면에 세움. 끌어서 옮기고 아래 버튼으로 조절 -->
+        <div class="row subject"><span>피사체</span>
+          <label class="btn file">사진 추가<input id="subjectFile" type="file" accept="image/*" hidden></label>
+          <span id="subjectTools" class="tools" hidden>
+            <button id="subjectLayer" type="button">내 뒤로</button>
+            <label class="size">크기 <input id="subjectSize" type="range" min="20" max="200" value="100"></label>
+            <button id="subjectFlip" type="button">좌우 뒤집기</button>
+            <button id="subjectDelete" type="button">삭제</button>
+          </span>
+        </div>
+        <div class="row" data-group="layout" data-lock><span>배치</span>
+          <button data-v="strip" aria-pressed="true">세로 1×4</button>
+          <button data-v="grid">2×2</button>
+        </div>
+        <div class="row" data-group="frame" data-lock><span>프레임</span>
+          <button data-v="#16181d" class="sw" style="--c:#16181d" aria-pressed="true" aria-label="검정"></button>
+          <button data-v="#fafafa" class="sw" style="--c:#fafafa" aria-label="흰색"></button>
+          <button data-v="#ffc9de" class="sw" style="--c:#ffc9de" aria-label="분홍"></button>
+          <button data-v="#c3fae8" class="sw" style="--c:#c3fae8" aria-label="민트"></button>
+        </div>
+        <!-- 타이머 없음(0): 버튼을 누를 때마다 한 컷씩 바로 찍힘 -->
+        <div class="row" data-group="delay" data-lock><span>타이머</span>
+          <button data-v="0">없음</button>
+          <button data-v="3" aria-pressed="true">3초</button>
+          <button data-v="5">5초</button>
+        </div>
+        <!-- [MediaPipe] 모델 계산 장치. 자동 = 기기 GPU 먼저(안 되면 CPU), CPU = 기기 CPU만. 상태 줄의 ms로 비교 -->
+        <div class="row" data-group="device" data-lock><span>처리</span>
+          <button data-v="auto" aria-pressed="true">자동</button>
+          <button data-v="CPU">CPU만</button>
+        </div>
+      </section>
 
-    <!-- 옵션: 줄마다 data-group(옵션 이름), 버튼마다 data-v(값). 선택 상태는 aria-pressed로 표시 -->
-    <section class="controls">
-      <div class="row" data-group="bg"><span>배경</span>
-        <button data-v="none" aria-pressed="true">원본</button>
-        <button data-v="blur">흐림</button>
-        <button data-v="pastel">파스텔</button>
-        <button data-v="studio">스튜디오</button>
-      </div>
-      <div class="row" data-group="sticker"><span>스티커</span>
-        <button data-v="none" aria-pressed="true">없음</button>
-        <button data-v="cat">고양이</button>
-        <button data-v="glasses">안경</button>
-        <button data-v="blush">볼터치</button>
-      </div>
-      <div class="row" data-group="layout"><span>배치</span>
-        <button data-v="strip" aria-pressed="true">세로 1×4</button>
-        <button data-v="grid">2×2</button>
-      </div>
-      <div class="row" data-group="frame"><span>프레임</span>
-        <button data-v="#16181d" class="sw" style="--c:#16181d" aria-pressed="true" aria-label="검정"></button>
-        <button data-v="#fafafa" class="sw" style="--c:#fafafa" aria-label="흰색"></button>
-        <button data-v="#ffc9de" class="sw" style="--c:#ffc9de" aria-label="분홍"></button>
-        <button data-v="#c3fae8" class="sw" style="--c:#c3fae8" aria-label="민트"></button>
-      </div>
-      <div class="row" data-group="delay"><span>타이머</span>
-        <button data-v="3" aria-pressed="true">3초</button>
-        <button data-v="5">5초</button>
-      </div>
-      <!-- [MediaPipe] 모델 계산 장치. 자동 = 기기 GPU 먼저(안 되면 CPU), CPU = 기기 CPU만. 상태 줄의 ms로 비교 -->
-      <div class="row" data-group="device"><span>처리</span>
-        <button data-v="auto" aria-pressed="true">자동</button>
-        <button data-v="CPU">CPU만</button>
-      </div>
-    </section>
+      <button id="shoot" class="shoot" disabled>네 컷 찍기</button>
+    </div>
 
-    <button id="shoot" class="shoot" disabled>네 컷 찍기</button>
-
-    <!-- 완성본: 저장(다운로드), 공유(지원 기기만), 다시 찍기 -->
-    <section id="result" class="result" hidden>
-      <img id="out" alt="완성된 네컷 사진">
+    <!-- ── 오른쪽: 인생네컷 판. 찍을 때마다 빈 칸에 바로 들어감 ── -->
+    <aside class="right">
+      <!-- [Canvas] 프레임·네 칸·날짜를 그린 결과물 그 자체 (저장하면 이 캔버스가 PNG가 됨) -->
+      <canvas id="strip" aria-label="인생네컷 사진"></canvas>
       <div class="actions">
-        <a id="save" class="btn" download>저장</a>
+        <a id="save" class="btn" download aria-disabled="true">저장</a>
         <button id="share" class="btn" hidden>공유</button>
-        <button id="again" class="btn ghost">다시 찍기</button>
+        <button id="again" class="btn ghost" disabled>다시 찍기</button>
       </div>
-    </section>
+    </aside>
   </main>
-  <p class="note">사진은 이 기기 안에서만 만들어지고 어디에도 올라가지 않습니다.</p>
+  <p class="note">사진은 이 기기 안에서만 만들어지고 어디에도 올라가지 않습니다. 올린 피사체 사진도 마찬가지입니다.</p>
 
   <!-- type="module": import/export를 쓰는 ES 모듈로 실행 (그래서 파일을 직접 열면 안 되고 서버가 필요) -->
   <script type="module" src="app.js"></script>

@@ -6,7 +6,7 @@ models: [MediaPipe Selfie Segmenter, MediaPipe Face Landmarker]
 stack: [HTML, JavaScript, Canvas, getUserMedia, PWA, "@mediapipe/tasks-vision 1.1.0"]
 status: wip
 run: "python -m http.server 5173 (이 폴더에서) → http://localhost:5173 (자세히: README.md)"
-demo: [demo/result-2x2.jpg, demo/app-screen.jpg, demo/preview-cat.jpg, demo/preview-glasses.jpg, demo/preview-blush.jpg]
+demo: [demo/app-screen.jpg, demo/result-2x2.jpg, demo/app-mobile.jpg, demo/preview-cat.jpg, demo/preview-glasses.jpg, demo/preview-blush.jpg]
 cost:
 verdict:
 ---
@@ -18,7 +18,9 @@ verdict:
   - **Selfie Segmenter**: 사람 영역 확률 마스크로 배경 바꾸기 (흐림 · 파스텔 · 스튜디오)
   - **Face Landmarker**: 얼굴 랜드마크(478점)로 스티커 붙이기 (고양이 귀·수염 · 동그란 안경 · 볼터치), 최대 4명
   - 모델은 그 효과를 처음 고를 때만 내려받음. GPU가 안 되면 CPU로 다시 만듦
-- 타이머(3초/5초)로 네 컷 연속 촬영 → 세로 1×4 또는 2×2로 프레임(4색)에 합성 → PNG 저장 · 공유(Web Share, 지원 기기만)
+- 타이머(없음/3초/5초)로 촬영 → 찍을 때마다 오른쪽 네컷 판(세로 1×4 또는 2×2, 프레임 4색)의 빈 칸에 바로 들어감 → PNG 저장 · 공유(Web Share, 지원 기기만). 타이머 없음은 누를 때마다 한 컷, 촬영 중에는 배치·프레임·타이머·처리 잠금(배경·스티커·피사체는 변경 가능)
+- 피사체 두기: 사진을 올리면 MediaPipe 분할(IMAGE 모드)로 사람만 오려 화면에 세움. 끌어서 이동(Pointer Events), 크기, 내 앞/뒤, 좌우 뒤집기, 삭제
+- 카메라 끄기/켜기 (MediaStreamTrack.stop으로 장치를 실제로 끔, 찍던 컷은 유지)
 - PWA: `manifest.webmanifest` + 서비스 워커. 앱 화면은 설치 때, MediaPipe 라이브러리·모델은 처음 받을 때 캐시해서 이후 오프라인에서도 동작
 - 사진은 기기 밖으로 나가지 않음 (서버 없음)
 - 처리 장치 선택(자동 / CPU만)과 모델별 처리 시간(ms) 표시: 폰 CPU 기준 성능을 재 보려고 추가
@@ -40,6 +42,7 @@ verdict:
 - 배경 분할 경계가 머리카락·옷 가장자리에서 거칠고, 뒤쪽 사람 일부가 남음
 - 시험은 가짜 카메라로만 함: Chrome 가짜 카메라는 JPEG를 못 읽어 검은 화면 → 사진을 Y4M 영상으로 바꿔 넣음
 - 폰에서 열려면 HTTPS가 필요 (`getUserMedia`는 localhost 아니면 HTTPS에서만 동작)
+- `hidden` 속성이 버튼 CSS(display)에 덮여 "공유"·"앱 설치"가 늘 보이던 버그 → `[hidden]{display:none!important}`로 해결
 
 ## 다음에 해 볼 것
 

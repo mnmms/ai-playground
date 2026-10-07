@@ -46,11 +46,12 @@ async function create(Task, options, prefer) {
 }
 
 // 셀피 분할 작업 만들기
-export async function loadSegmenter(prefer = 'auto') {
+//   mode 'VIDEO': 카메라 프레임용 (segmentForVideo), 'IMAGE': 올린 사진 한 장용 (segment) — 같은 모델이지만 작업 객체는 따로 만들어야 함
+export async function loadSegmenter(prefer = 'auto', mode = 'VIDEO') {
   const { ImageSegmenter } = await vision();
   return create(ImageSegmenter, {
     baseOptions: { modelAssetPath: SEG_MODEL },
-    runningMode: 'VIDEO',           // [MediaPipe] 연속 프레임 모드: 이전 프레임 정보를 써서 빠르고 덜 떨림. 대신 시각(timestamp)이 계속 커져야 함
+    runningMode: mode,              // [MediaPipe] VIDEO = 연속 프레임 모드: 이전 프레임 정보를 써서 빠르고 덜 떨림. 대신 시각(timestamp)이 계속 커져야 함
     outputConfidenceMasks: true,    // [MediaPipe] 픽셀마다 0~1 확률 (부드러운 경계에 필요)
     outputCategoryMask: false,      // [MediaPipe] 0/1로 딱 잘린 마스크는 안 씀 (경계가 계단처럼 보임)
   }, prefer);
@@ -71,9 +72,8 @@ export async function loadFace(prefer = 'auto') {
 const maskCanvas = document.createElement('canvas');   // 마스크를 투명도 그림으로 바꿔 담는 곳
 const personCanvas = document.createElement('canvas'); // 사람만 오려 낸 결과를 담는 곳
 
-// 사람 영역만 남긴 전체 프레임을 만들어 돌려줌
-// mask: [MediaPipe] MPMask 객체 (모델 입력 크기, 픽셀마다 사람일 확률 0~1)
-export function cutPerson(video, mask) {
+// 마스크(사람일 확률) → 투명도 그림(maskCanvas)
+function maskToAlpha(mask) {
   const w = mask.width, h = mask.height;
   // [MediaPipe] getAsFloat32Array: 마스크 값을 JS 배열로 꺼냄.
   //   GPU 모드면 GPU → CPU로 복사가 일어나 비용이 있음 (성능 개선 여지, DEVLOG "한계" 참고)
@@ -88,19 +88,55 @@ export function cutPerson(video, mask) {
     img.data[i * 4 + 3] = a * 255;                        // 4칸 중 마지막(알파)만 씀. 색은 쓰지 않음
   }
   mctx.putImageData(img, 0, 0);                           // [Canvas] 픽셀 배열을 캔버스에 찍음
+}
 
-  const vw = video.videoWidth, vh = video.videoHeight;
-  if (personCanvas.width !== vw || personCanvas.height !== vh) { personCanvas.width = vw; personCanvas.height = vh; }
-  const p = personCanvas.getContext('2d');
+// source(비디오·이미지)를 그린 뒤 마스크로 사람만 남김 → out 캔버스
+function applyMask(out, source, sw, sh) {
+  if (out.width !== sw || out.height !== sh) { out.width = sw; out.height = sh; }
+  const p = out.getContext('2d');
   p.globalCompositeOperation = 'source-over';             // [Canvas] 기본 합성 모드: 위에 덮어 그림
-  p.clearRect(0, 0, vw, vh);
-  p.drawImage(video, 0, 0, vw, vh);                       // 1) 카메라 프레임 전체를 그림
+  p.clearRect(0, 0, sw, sh);
+  p.drawImage(source, 0, 0, sw, sh);                      // 1) 원본 전체를 그림
   // [Canvas] destination-in: "이미 그려진 것 중, 새로 그리는 것이 불투명한 곳만 남겨라"
-  //   → 마스크(사람 부분만 불투명)를 그리면 카메라 프레임에서 사람만 남고 나머지는 투명해짐
+  //   → 마스크(사람 부분만 불투명)를 그리면 원본에서 사람만 남고 나머지는 투명해짐
   p.globalCompositeOperation = 'destination-in';
-  p.drawImage(maskCanvas, 0, 0, vw, vh);                  // 2) 작은 마스크를 프레임 크기로 늘려 그림 (늘리면서 경계가 부드러워짐)
+  p.drawImage(maskCanvas, 0, 0, sw, sh);                  // 2) 작은 마스크를 원본 크기로 늘려 그림 (늘리면서 경계가 부드러워짐)
   p.globalCompositeOperation = 'source-over';             // 다음 사용을 위해 기본값으로 되돌림
-  return personCanvas;
+  return out;
+}
+
+// 카메라 프레임에서 사람만 남긴 전체 프레임 (매 프레임 호출, 캔버스 재사용)
+// mask: [MediaPipe] MPMask 객체 (모델 입력 크기, 픽셀마다 사람일 확률 0~1)
+export function cutPerson(video, mask) {
+  maskToAlpha(mask);
+  return applyMask(personCanvas, video, video.videoWidth, video.videoHeight);
+}
+
+// ── 피사체: 올린 사진에서 사람만 오려 내기 ───────────────
+// segmenter: loadSegmenter(…, 'IMAGE')로 만든 작업. 결과는 사람 둘레에 맞춰 잘라 낸 투명 배경 캔버스
+export function cutoutImage(segmenter, bitmap) {
+  const r = segmenter.segment(bitmap);                    // [MediaPipe] 사진 한 장 분할 (IMAGE 모드)
+  const mask = r.confidenceMasks?.[0];
+  if (!mask) { r.close?.(); return null; }
+  maskToAlpha(mask);
+  r.close?.();
+  const full = applyMask(document.createElement('canvas'), bitmap, bitmap.width, bitmap.height);
+  return trim(full);
+}
+
+// 투명한 가장자리를 잘라 내 사람 둘레에 딱 맞는 캔버스로 (크기 조절·배치를 자연스럽게 하려고)
+export function trim(canvas) {
+  const w = canvas.width, h = canvas.height;
+  const data = canvas.getContext('2d').getImageData(0, 0, w, h).data; // [Canvas] 픽셀 읽기
+  let x0 = w, y0 = h, x1 = -1, y1 = -1;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    if (data[(y * w + x) * 4 + 3] > 40) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  }
+  if (x1 < 0) return null;                                // 사람이 없음
+  const out = document.createElement('canvas');
+  out.width = x1 - x0 + 1; out.height = y1 - y0 + 1;
+  out.getContext('2d').drawImage(canvas, x0, y0, out.width, out.height, 0, 0, out.width, out.height);
+  return out;
 }
 
 // 배경 그리기 (사람을 얹기 전에 먼저 그림)
