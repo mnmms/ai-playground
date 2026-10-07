@@ -200,7 +200,7 @@ export function drawStickers(ctx, kind, faces, toView) {
       }
       ctx.restore();
     } else if (kind === 'angry') {
-      // 빠직: 이마 오른쪽 위에 만화식 핏줄 표시(💢) + "빠직!" 글자
+      // 빠직: 이마 오른쪽 위에 만화식 핏줄 표시(💢)
       const top = P(10);
       // [Canvas] 이마 위치로 옮기고 고개 각도만큼 돌린 뒤, 얼굴 기준으로 오른쪽 위(관자놀이 쪽)로 이동
       ctx.save(); ctx.translate(top.x, top.y); ctx.rotate(ang); ctx.translate(faceW * 0.32, -faceW * 0.04);
@@ -214,12 +214,6 @@ export function drawStickers(ctx, kind, faces, toView) {
         ctx.beginPath(); ctx.moveTo(g, -s); ctx.quadraticCurveTo(g, -g, s, -g); ctx.stroke(); // [Canvas] 2차 베지어 곡선
         ctx.restore();
       }
-      // "빠직!" 글자: 흰 글자에 빨간 테두리 (만화 효과음 느낌), 살짝 기울임
-      ctx.rotate(-0.25);
-      ctx.font = `900 ${Math.round(faceW * 0.2)}px system-ui, "Malgun Gothic", sans-serif`;
-      ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
-      ctx.lineWidth = Math.max(3, faceW * 0.04); ctx.strokeStyle = '#c92a2a'; ctx.fillStyle = '#fff';
-      ctx.strokeText('빠직!', s * 1.1, -s * 1.3); ctx.fillText('빠직!', s * 1.1, -s * 1.3); // 테두리 먼저, 그 위에 채우기
       ctx.restore();
     } else if (kind === 'blush') {
       for (const i of [50, 280]) {                        // 50·280: 양쪽 볼
