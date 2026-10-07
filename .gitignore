@@ -1,0 +1,25 @@
+# 키·환경
+.env
+.env.*
+!.env.example
+.venv/
+node_modules/
+__pycache__/
+
+# 생성물·큰 파일 (보여 줄 결과는 demo/에 작게)
+outputs/
+*.pt
+*.pth
+*.ckpt
+*.safetensors
+*.onnx
+*.bin
+*.gguf
+*.wav
+*.flac
+
+# OS·편집기
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/

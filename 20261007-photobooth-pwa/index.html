@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#16181d">
+  <title>AI 네컷</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <h1>AI 네컷</h1>
+    <button id="install" class="ghost" hidden>앱 설치</button>
+  </header>
+
+  <main>
+    <section class="stage">
+      <canvas id="view" aria-label="카메라 미리보기"></canvas>
+      <video id="video" playsinline muted hidden></video>
+      <div id="count" class="count" hidden></div>
+      <div id="flash" class="flash"></div>
+      <p id="msg" class="msg">카메라를 켜는 중…</p>
+    </section>
+    <p id="status" class="status"></p>
+
+    <ol id="thumbs" class="thumbs" aria-label="찍은 사진"><li></li><li></li><li></li><li></li></ol>
+
+    <section class="controls">
+      <div class="row" data-group="bg"><span>배경</span>
+        <button data-v="none" aria-pressed="true">원본</button>
+        <button data-v="blur">흐림</button>
+        <button data-v="pastel">파스텔</button>
+        <button data-v="studio">스튜디오</button>
+      </div>
+      <div class="row" data-group="sticker"><span>스티커</span>
+        <button data-v="none" aria-pressed="true">없음</button>
+        <button data-v="cat">고양이</button>
+        <button data-v="glasses">안경</button>
+        <button data-v="blush">볼터치</button>
+      </div>
+      <div class="row" data-group="layout"><span>배치</span>
+        <button data-v="strip" aria-pressed="true">세로 1×4</button>
+        <button data-v="grid">2×2</button>
+      </div>
+      <div class="row" data-group="frame"><span>프레임</span>
+        <button data-v="#16181d" class="sw" style="--c:#16181d" aria-pressed="true" aria-label="검정"></button>
+        <button data-v="#fafafa" class="sw" style="--c:#fafafa" aria-label="흰색"></button>
+        <button data-v="#ffc9de" class="sw" style="--c:#ffc9de" aria-label="분홍"></button>
+        <button data-v="#c3fae8" class="sw" style="--c:#c3fae8" aria-label="민트"></button>
+      </div>
+      <div class="row" data-group="delay"><span>타이머</span>
+        <button data-v="3" aria-pressed="true">3초</button>
+        <button data-v="5">5초</button>
+      </div>
+    </section>
+
+    <button id="shoot" class="shoot" disabled>네 컷 찍기</button>
+
+    <section id="result" class="result" hidden>
+      <img id="out" alt="완성된 네컷 사진">
+      <div class="actions">
+        <a id="save" class="btn" download>저장</a>
+        <button id="share" class="btn" hidden>공유</button>
+        <button id="again" class="btn ghost">다시 찍기</button>
+      </div>
+    </section>
+  </main>
+  <p class="note">사진은 이 기기 안에서만 만들어지고 어디에도 올라가지 않습니다.</p>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>
