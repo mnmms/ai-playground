@@ -199,6 +199,28 @@ export function drawStickers(ctx, kind, faces, toView) {
         ctx.lineTo(nose.x + s * faceW * 0.42, nose.y + faceW * dy * 2.2); ctx.stroke();
       }
       ctx.restore();
+    } else if (kind === 'angry') {
+      // 빠직: 이마 오른쪽 위에 만화식 핏줄 표시(💢) + "빠직!" 글자
+      const top = P(10);
+      // [Canvas] 이마 위치로 옮기고 고개 각도만큼 돌린 뒤, 얼굴 기준으로 오른쪽 위(관자놀이 쪽)로 이동
+      ctx.save(); ctx.translate(top.x, top.y); ctx.rotate(ang); ctx.translate(faceW * 0.32, -faceW * 0.04);
+      const s = faceW * 0.22, g = s * 0.3;                // s = 표시 반 크기, g = 가운데 십자 틈
+      ctx.strokeStyle = '#e03131'; ctx.lineWidth = Math.max(4, s * 0.4); ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      // 💢 모양 = "ㄱ"자로 꺾인 조각 4개를 90°씩 돌려 배치 (가운데에 십자 틈이 생김)
+      //   조각 = (g, -s)에서 출발해 꺾이는 점(g, -g) 쪽으로 휘었다가 (s, -g)로 끝나는 곡선
+      //   (처음엔 가늘고 작아서 별처럼 보였음 → 크기·굵기를 키움)
+      for (let k = 0; k < 4; k++) {
+        ctx.save(); ctx.rotate((k * Math.PI) / 2);
+        ctx.beginPath(); ctx.moveTo(g, -s); ctx.quadraticCurveTo(g, -g, s, -g); ctx.stroke(); // [Canvas] 2차 베지어 곡선
+        ctx.restore();
+      }
+      // "빠직!" 글자: 흰 글자에 빨간 테두리 (만화 효과음 느낌), 살짝 기울임
+      ctx.rotate(-0.25);
+      ctx.font = `900 ${Math.round(faceW * 0.2)}px system-ui, "Malgun Gothic", sans-serif`;
+      ctx.textAlign = 'left'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+      ctx.lineWidth = Math.max(3, faceW * 0.04); ctx.strokeStyle = '#c92a2a'; ctx.fillStyle = '#fff';
+      ctx.strokeText('빠직!', s * 1.1, -s * 1.3); ctx.fillText('빠직!', s * 1.1, -s * 1.3); // 테두리 먼저, 그 위에 채우기
+      ctx.restore();
     } else if (kind === 'blush') {
       for (const i of [50, 280]) {                        // 50·280: 양쪽 볼
         const c = P(i), r = faceW * 0.16;
