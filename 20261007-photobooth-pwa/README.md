@@ -77,8 +77,37 @@ http://localhost:5173
 
 폰에서는 `localhost`가 아니라서 **HTTPS 주소**가 필요합니다. 같은 Wi-Fi의 `http://<PC IP>:5173`으로는 카메라가 켜지지 않습니다. 방법은 둘 중 하나입니다.
 
-- **GitHub Pages 등에 배포:** 이 폴더를 정적 사이트로 올리면 HTTPS 주소가 생깁니다 (레포가 비공개면 Pages 사용 조건을 확인).
+- **Vercel 배포 (이 앱의 기본 방법):** 아래 "배포 (Vercel)"
 - **임시 터널:** `npx --yes localtunnel --port 5173` 같은 터널 도구로 HTTPS 주소를 받아 폰에서 엽니다 (터널 주소는 외부에서 접속 가능하니 쓰고 나면 끕니다).
+
+## 배포 (Vercel)
+
+이 앱은 서버 코드가 없는 정적 사이트라, 이 폴더를 그대로 올리면 됩니다. 빌드 단계는 없습니다.
+
+**처음 한 번 (Vercel 웹 화면, GitHub 연결)**
+1. https://vercel.com 에 GitHub 계정으로 로그인합니다.
+2. **Add New → Project** → `mnmms/ai-playground`를 **Import**합니다. 레포가 비공개라 Vercel GitHub 앱에 이 레포 접근 권한을 줘야 합니다.
+3. 설정
+   - **Root Directory:** `20261007-photobooth-pwa` (레포 안의 이 앱 폴더만 배포)
+   - **Framework Preset:** Other
+   - Build Command·Output Directory: 비워 둠 (빌드 없음)
+4. **Deploy** → `https://<프로젝트 이름>.vercel.app` 주소가 생깁니다.
+
+이후에는 `master`에 푸시할 때마다 자동으로 다시 배포됩니다.
+
+**설정 파일**
+
+| 파일 | 하는 일 |
+|---|---|
+| `vercel.json` | `sw.js`는 캐시하지 않음(`Cache-Control: no-cache`, 새 버전이 바로 반영되게), `manifest.webmanifest`의 파일 종류 지정, 이 사이트에서만 카메라 사용 허용(`Permissions-Policy: camera=(self)`) |
+| `.vercelignore` | 배포에서 뺄 파일: `demo/`(수업 자료 사진으로 만든 그림, 공개하지 않음), `DEVLOG.md`, `note.md`, `README.md` |
+
+**배포 주소는 누구나 열 수 있습니다.** 레포는 비공개여도 사이트는 공개입니다. 사진 처리는 모두 방문자 기기에서 일어나서, 찍은 사진이 서버로 가지는 않습니다.
+
+배포 후 확인할 것:
+- `https://<주소>/demo/app-screen.jpg`가 404(없음)인지 (데모 그림이 공개되지 않았는지)
+- 폰에서 열어 카메라 허용 → 네 컷 촬영 → 저장
+- 앱 설치(Android: 메뉴 → 앱 설치, iPhone: 공유 → 홈 화면에 추가)
 
 ## 문제가 생기면
 

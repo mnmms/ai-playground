@@ -327,10 +327,24 @@ MediaPipe의 `delegate`는 **사용자 기기 안에서** 어떤 칩으로 계�
 
 ---
 
-## 9. 다음에 할 일
+## 9. 배포: Vercel (정적 호스팅)
+
+폰에서 카메라(`getUserMedia`)와 서비스 워커를 쓰려면 HTTPS 주소가 필요해서 Vercel에 배포합니다. 이 앱은 빌드 없는 정적 사이트(HTML·CSS·JS 파일뿐)라 폴더를 그대로 올립니다.
+
+| 결정 | 이유 |
+|---|---|
+| GitHub 연결 배포 (Root Directory = 이 앱 폴더) | 푸시할 때마다 자동 배포. 레포 하나에 실험이 여러 개라 폴더만 지정 |
+| `vercel.json` — `sw.js`에 `Cache-Control: no-cache` | 서비스 워커 파일이 CDN·브라우저 캐시에 묶이면 새 버전이 늦게 반영됨 (서비스 워커 업데이트는 `sw.js` 파일 비교로 일어남) |
+| `vercel.json` — `Permissions-Policy: camera=(self)` | 이 사이트 자신만 카메라를 쓰게 제한 (다른 사이트가 iframe으로 넣어도 카메라 불가) |
+| `vercel.json` — manifest `Content-Type` | `.webmanifest` 확장자를 표준 종류(`application/manifest+json`)로 확실히 보냄 |
+| `.vercelignore` — `demo/`, 문서 제외 | 배포 주소는 누구나 열 수 있음. 데모 그림(수업 자료 아이들 사진, 출처 미확인)은 공개하지 않음 |
+
+배포 절차는 [README.md](README.md) "배포 (Vercel)"에 있습니다. 기초 개념(정적·동적 사이트, 왜 HTTPS가 필요한가)은 학습 노트 10장에 있습니다.
+
+## 10. 다음에 할 일
 
 1. 진짜 웹캠·폰에서 자동 / CPU만 모드의 fps·ms 재기 (5장 표 채우기)
-2. 폰 테스트용 HTTPS 배포 (GitHub Pages 등)
+2. Vercel 배포 후 폰에서 확인 (9장)
 3. CPU 기준이 부족하면 5장 "CPU에서도 잘 돌게 하는 방법" 적용
 4. 아이디어 중 하나 고르기 (추천: 표정·제스처 셔터)
 5. 데모 그림을 직접 찍은 사진으로 교체
