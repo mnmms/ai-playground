@@ -1,3 +1,7 @@
+/* style.css — 화면 모양 [CSS]
+   - 색은 :root 변수로 모아 둠 (어두운 사진관 느낌의 다크 테마 하나)
+   - 폰 우선: 가운데 최대 560px 한 줄 배치, safe-area로 아이폰 노치·홈 바 여백 확보
+   - 버튼의 선택 상태는 aria-pressed 속성으로 표시 (접근성 속성을 CSS 선택자로도 씀) */
 :root{--bg:#0f1115;--surface:#171a20;--text:#e9ecf1;--sub:#9aa3b2;--line:#2a2f38;--accent:#ff6b9a;color-scheme:dark}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Malgun Gothic",sans-serif;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}

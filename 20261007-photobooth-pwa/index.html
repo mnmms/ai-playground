@@ -1,33 +1,49 @@
 <!doctype html>
+<!--
+  index.html — 화면 구조
+  [HTML] 화면 뼈대만 있고, 동작은 app.js(카메라·촬영)와 effects.js(AI 효과)가 담당합니다.
+  [PWA]  manifest 링크와 아이콘이 있어야 브라우저가 "설치 가능한 앱"으로 인식합니다.
+-->
 <html lang="ko">
 <head>
   <meta charset="utf-8">
+  <!-- 폰 화면 폭에 맞춤. viewport-fit=cover: 아이폰 노치 영역까지 쓰고, 여백은 CSS safe-area로 처리 -->
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <!-- [PWA] 설치된 앱의 상단 바(상태 표시줄) 색 -->
   <meta name="theme-color" content="#16181d">
   <title>AI 네컷</title>
+  <!-- [PWA] 웹 앱 매니페스트: 앱 이름·아이콘·시작 주소·표시 방식 (manifest.webmanifest) -->
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <!-- iOS Safari는 manifest 아이콘 대신 이 태그의 아이콘을 홈 화면에 씀 -->
   <link rel="apple-touch-icon" href="icons/icon-192.png">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <header class="top">
     <h1>AI 네컷</h1>
+    <!-- [PWA] 브라우저가 설치 가능하다고 알려 줄 때만 보임 (app.js의 beforeinstallprompt) -->
     <button id="install" class="ghost" hidden>앱 설치</button>
   </header>
 
   <main>
     <section class="stage">
+      <!-- [Canvas] 사용자가 보는 화면. 카메라 영상 + 배경 + 스티커를 매 프레임 여기에 그림 -->
       <canvas id="view" aria-label="카메라 미리보기"></canvas>
+      <!-- [Web API] 카메라 스트림을 받는 비디오. 직접 보여 주지 않고 캔버스에 다시 그리는 재료로만 씀
+           playsinline: iOS에서 전체 화면으로 튀어나가지 않게, muted: 자동 재생 허용 조건 -->
       <video id="video" playsinline muted hidden></video>
-      <div id="count" class="count" hidden></div>
-      <div id="flash" class="flash"></div>
-      <p id="msg" class="msg">카메라를 켜는 중…</p>
+      <div id="count" class="count" hidden></div>       <!-- 카운트다운 숫자 -->
+      <div id="flash" class="flash"></div>               <!-- 촬영 순간 흰 플래시 -->
+      <p id="msg" class="msg">카메라를 켜는 중…</p>     <!-- 카메라 오류 안내 -->
     </section>
+    <!-- fps, 모델이 쓰는 장치(GPU/CPU), 모델별 처리 시간(ms) -->
     <p id="status" class="status"></p>
 
+    <!-- 찍은 네 컷 미리보기 -->
     <ol id="thumbs" class="thumbs" aria-label="찍은 사진"><li></li><li></li><li></li><li></li></ol>
 
+    <!-- 옵션: 줄마다 data-group(옵션 이름), 버튼마다 data-v(값). 선택 상태는 aria-pressed로 표시 -->
     <section class="controls">
       <div class="row" data-group="bg"><span>배경</span>
         <button data-v="none" aria-pressed="true">원본</button>
@@ -55,10 +71,16 @@
         <button data-v="3" aria-pressed="true">3초</button>
         <button data-v="5">5초</button>
       </div>
+      <!-- [MediaPipe] 모델 계산 장치. 자동 = 기기 GPU 먼저(안 되면 CPU), CPU = 기기 CPU만. 상태 줄의 ms로 비교 -->
+      <div class="row" data-group="device"><span>처리</span>
+        <button data-v="auto" aria-pressed="true">자동</button>
+        <button data-v="CPU">CPU만</button>
+      </div>
     </section>
 
     <button id="shoot" class="shoot" disabled>네 컷 찍기</button>
 
+    <!-- 완성본: 저장(다운로드), 공유(지원 기기만), 다시 찍기 -->
     <section id="result" class="result" hidden>
       <img id="out" alt="완성된 네컷 사진">
       <div class="actions">
@@ -70,6 +92,7 @@
   </main>
   <p class="note">사진은 이 기기 안에서만 만들어지고 어디에도 올라가지 않습니다.</p>
 
+  <!-- type="module": import/export를 쓰는 ES 모듈로 실행 (그래서 파일을 직접 열면 안 되고 서버가 필요) -->
   <script type="module" src="app.js"></script>
 </body>
 </html>
