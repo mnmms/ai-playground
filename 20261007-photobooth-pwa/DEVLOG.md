@@ -405,7 +405,7 @@ MediaPipe의 `delegate`는 **사용자 기기 안에서** 어떤 칩으로 계�
 | 허브 PC에서 빌드한 결과(`site/`)를 Vercel CLI로 올림 | Vercel은 비공개 서브모듈을 받지 못함 (허브·이 레포 모두 비공개). 내 PC에는 서브모듈이 이미 받아져 있어 토큰이 필요 없음 |
 | 전용 주소 = 호스트 조건 rewrite | `ai-4cut-mnmms.vercel.app/*` 요청을 `/playground/ai-playground/20261007-photobooth-pwa/*`로 넘김. 앱이 상대 경로만 써서 맨 위 경로와 하위 폴더 어디서나 동작 |
 | 헤더는 허브가 만든 `vercel.json`에 같은 내용으로 | 이 폴더의 `vercel.json`·`.vercelignore`는 이 폴더를 Vercel 프로젝트 루트로 쓸 때만 적용됨 |
-| `demo/`·문서·`stickers/`도 포함 | 사용자 결정. 스티커(문구 저작권 MBC 무한도전, 시트 그림 @squid_crusher)는 일단 넣고 나중에 뺄 예정 |
+| 문서·`stickers/`는 포함, `demo/`는 제외 | 사용자 결정. 스티커(문구 저작권 MBC 무한도전, 시트 그림 @squid_crusher)는 일단 넣고 나중에 뺄 예정. 데모 그림(수업 자료 아이들 사진, 출처 미확인)은 허브 `site.config.mjs`의 `exclude`로 빼고, 쓰던 자리는 "비공개 그림"으로 표시 |
 
 허브 쪽 구현과 절차는 허브 README "웹 사이트 배포", `scripts/build-site.mjs`, `site.config.mjs`에 있습니다.
 

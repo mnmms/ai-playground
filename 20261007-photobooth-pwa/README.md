@@ -99,7 +99,7 @@ http://localhost:5173
 | `https://<허브 주소>/playground/ai-playground/20261007-photobooth-pwa/` | 허브 안의 원래 경로 (같은 파일) |
 
 - **허브에 반영되는 것은 허브 서브모듈이 가리키는 커밋입니다.** 이 레포에서 고친 뒤 → 이 레포 푸시 → 허브에서 서브모듈 최신화 → 허브 사이트 배포 순서입니다.
-- 허브 사이트는 허브가 만든 `vercel.json`을 씁니다. 같은 헤더(`sw.js` no-cache, manifest 종류, 카메라 허용)를 허브 쪽에서 넣습니다. **이 폴더의 `vercel.json`·`.vercelignore`는 적용되지 않아서** `demo/`, 문서, `stickers/`도 함께 올라갑니다.
+- 허브 사이트는 허브가 만든 `vercel.json`을 씁니다. 같은 헤더(`sw.js` no-cache, manifest 종류, 카메라 허용)를 허브 쪽에서 넣습니다. **이 폴더의 `vercel.json`·`.vercelignore`는 적용되지 않아서** 문서와 `stickers/`도 함께 올라갑니다. `demo/`(수업 자료 아이들 사진, 출처 미확인)는 허브 `site.config.mjs`의 `exclude`로 뺐습니다.
 - 앱의 주소는 모두 상대 경로라, 전용 주소(맨 위 `/`)와 허브 안 경로(하위 폴더) 어디서나 같은 파일로 동작합니다. 서비스 워커 범위도 각각 그 폴더가 됩니다.
 
 ### 나중에: 독립 서비스로 따로 배포할 때
