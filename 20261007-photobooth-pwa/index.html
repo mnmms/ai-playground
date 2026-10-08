@@ -37,8 +37,12 @@
         <!-- [Web API] 카메라 스트림을 받는 비디오. 직접 보여 주지 않고 캔버스에 다시 그리는 재료로만 씀
              playsinline: iOS에서 전체 화면으로 튀어나가지 않게, muted: 자동 재생 허용 조건 -->
         <video id="video" playsinline muted hidden></video>
-        <!-- 고른 피사체 둘레 점선 (캔버스 밖 요소라 촬영 사진에는 찍히지 않음) -->
-        <div id="sel" class="sel" hidden></div>
+        <!-- 고른 물체 둘레 점선 + 핸들 (캔버스 밖 요소라 촬영 사진에는 찍히지 않음, js/transform-ui.js)
+             h-rot(●, 위): 끌면 회전 / h-size(■, 오른쪽 아래): 끌면 크기 -->
+        <div id="sel" class="sel" hidden>
+          <span class="h h-rot" title="끌어서 회전"></span>
+          <span class="h h-size" title="끌어서 크기 조절"></span>
+        </div>
         <div id="count" class="count" hidden></div>       <!-- 카운트다운 숫자 -->
         <div id="flash" class="flash"></div>               <!-- 촬영 순간 흰 플래시 -->
         <p id="msg" class="msg">카메라를 켜는 중…</p>     <!-- 카메라 꺼짐·오류 안내 -->
@@ -71,7 +75,9 @@
         <!-- 고른 물체 조절 (카메라 화면에서 물체를 누르면 나타남, js/transform-ui.js) -->
         <div id="objectTools" class="row tools" hidden><span>선택</span>
           <button id="objLayer" type="button">내 뒤로</button>
-          <label class="size">크기 <input id="objSize" type="range" min="20" max="200" value="100"></label>
+          <label class="size">크기 <input id="objSize" type="range" min="10" max="400" value="100"></label>
+          <label class="size">회전 <input id="objRotate" type="range" min="-180" max="180" value="0"></label>
+          <button id="objStraight" type="button">똑바로</button>
           <button id="objFlip" type="button">좌우 뒤집기</button>
           <button id="objDelete" type="button">삭제</button>
         </div>
