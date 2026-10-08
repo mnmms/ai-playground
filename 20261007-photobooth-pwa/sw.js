@@ -4,13 +4,13 @@
 // 페이지가 보내는 네트워크 요청을 가로채(fetch 이벤트) "캐시에서 줄지, 네트워크에서 받을지" 정할 수 있어서
 // 오프라인 동작과 빠른 재실행이 가능해집니다. https 또는 localhost에서만 등록됩니다.
 //
-// 생명주기: 등록(app.js) → install(처음 설치) → activate(이전 버전 정리) → fetch(요청마다)
+// 생명주기: 등록(js/pwa.js) → install(처음 설치) → activate(이전 버전 정리) → fetch(요청마다)
 
-// 캐시 이름. 앱 파일 목록이나 전략을 바꾸면 v2로 올려야 이전 캐시가 정리됨
-const SHELL = 'shell-v3';     // 앱 화면 파일 (html·css·js·아이콘). v3: 기능별 모듈(js/)로 분리
+// 캐시 이름. 앱 파일 목록이나 전략을 바꾸면 버전을 올려야 이전 캐시가 정리됨
+const SHELL = 'shell-v4';     // 앱 화면 파일 (html·css·js·아이콘). v4: 스티커 팩 모듈 추가
 const RUNTIME = 'runtime-v1'; // 실행 중에 받는 파일 (MediaPipe 라이브러리·wasm·모델)
 // 앱 모듈 목록 (js/main.js 맨 위 주석과 같음). 모듈을 추가·삭제하면 여기도 고치고 SHELL 버전을 올림
-const MODULES = ['main', 'state', 'camera', 'render', 'models', 'status', 'overlays', 'transform-ui', 'subject-upload',
+const MODULES = ['main', 'state', 'camera', 'render', 'models', 'status', 'overlays', 'transform-ui', 'subject-upload', 'sticker-pack',
   'options', 'ui', 'shoot', 'strip', 'pwa', 'ai/vision', 'ai/segmentation', 'ai/face-stickers'].map((m) => `js/${m}.js`);
 const FILES = ['./', 'index.html', 'style.css', ...MODULES, 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png'];
 

@@ -46,9 +46,10 @@
 | `js/camera.js` | 카메라 켜기·끄기, 4:3 자르기·거울 반전, 좌표 변환 |
 | `js/render.js` | 매 프레임 그리기 (겹치는 순서) |
 | `js/models.js` | AI 모델 준비·교체 (필요할 때 한 번) |
-| `js/overlays.js` | 화면에 놓인 물체(피사체) 목록·그리기·누른 물체 찾기 |
+| `js/overlays.js` | 화면에 놓인 물체(피사체·스티커) 목록·그리기·누른 물체 찾기 |
 | `js/transform-ui.js` | 물체 고르기·끌기·조절 도구 |
 | `js/subject-upload.js` | 사진 → 사람 오려 피사체로 |
+| `js/sticker-pack.js` | 스티커 팩: 목록 읽기, 썸네일 → 화면에 놓기 |
 | `js/options.js` | 옵션 버튼 |
 | `js/shoot.js` | 촬영 (타이머·한 컷) |
 | `js/strip.js` | 네컷 판 그리기·저장·공유 |
@@ -198,7 +199,17 @@
 8. **고른 피사체 점선:** 캔버스가 아니라 위에 겹친 HTML 요소(`#sel`)로 그립니다. 그래서 **촬영 사진에는 찍히지 않습니다.**
 9. 피사체는 거울 반전하지 않습니다. 올린 사진의 글자가 뒤집히지 않게 하려는 것이고, 필요하면 "좌우 뒤집기"로 직접 바꿉니다.
 
-### 3-10. 스티커 시트 자르기: [Python] Pillow + numpy (`tools/extract_stickers.py`)
+### 3-10. 스티커 팩: [Web API] fetch·Image + 3-9의 물체 구조 재사용
+`js/sticker-pack.js`
+
+- `stickers/index.json`(팩 목록) → 팩마다 `index.json`(이름·출처·파일별 이름)을 `fetch`로 읽어 썸네일 버튼을 만듭니다.
+- 썸네일을 누르면 원본 그림을 불러(`img.decode()`가 끝나야 캔버스에 바로 그릴 수 있음) **피사체와 같은 "물체"로** 추가합니다(`kind: 'sticker'`, 기본은 내 앞).
+  그래서 옮기기·크기·회전·앞뒤·뒤집기·삭제·촬영 반영은 새로 만들 필요 없이 3-9의 코드를 그대로 씁니다. 처음에 물체를 "중심 + 배율 + 회전"으로 일반화해 둔 이유입니다.
+- 처음 크기는 화면 폭의 35%(세로로 긴 스티커는 높이 45%까지)이고, 여러 개를 놓아도 정확히 겹치지 않게 조금씩 비켜 놓습니다.
+- **`stickers/` 폴더가 없으면 줄을 숨깁니다.** 공개 배포본에는 다른 작가 그림을 넣지 않기 때문입니다(`.vercelignore`).
+- 확인할 때 주의: 같은 브라우저의 다른 탭에서는 서비스 워커가 캐시해 둔 스티커를 대신 줘서, "폴더가 없는 상황"을 흉내 낼 수 없었습니다. 새 격리 환경(시크릿 창과 같음)에서 확인했습니다.
+
+### 3-11. 스티커 시트 자르기: [Python] Pillow + numpy (`tools/extract_stickers.py`)
 
 흰 바탕에 스티커 여러 개가 그려진 시트 한 장을 스티커 PNG(배경 투명) 여러 장으로 나누는 개발용 도구입니다. 앱이 아니라 내 컴퓨터에서 한 번 돌립니다.
 
@@ -217,7 +228,7 @@
 
 스티커 출처와 사용 범위는 `stickers/README.md`에 있습니다. 다른 작가(@squid_crusher)의 그림이라 **공개 배포에서는 뺐습니다**(`.vercelignore`).
 
-### 3-11. PWA: [PWA] Web App Manifest, Service Worker, Cache API
+### 3-12. PWA: [PWA] Web App Manifest, Service Worker, Cache API
 `manifest.webmanifest`, `sw.js`, `js/pwa.js`
 
 - **매니페스트:** 이름, 아이콘(192·512 PNG, maskable), `display: standalone`(주소창 없는 앱 화면), `start_url`. 브라우저가 "설치 가능"으로 판단하는 조건입니다(JSON이라 파일 안에 주석을 달 수 없어 여기에 설명).

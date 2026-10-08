@@ -72,6 +72,14 @@
         <div class="row"><span>피사체</span>
           <label class="btn file">사진 추가<input id="subjectFile" type="file" accept="image/*" hidden></label>
         </div>
+        <!-- 스티커 팩: 썸네일을 누르면 화면에 놓임. 놓은 뒤에는 피사체처럼 끌고 크기·회전 조절 (js/sticker-pack.js)
+             stickers/ 폴더가 없으면(공개 배포본) 숨김 -->
+        <div id="packRow" class="row" hidden><span>스티커 팩</span>
+          <details class="pack">
+            <summary>스티커 목록 <span id="packCredit" class="credit"></span></summary>
+            <div id="packGrid" class="pack-grid"></div>
+          </details>
+        </div>
         <!-- 고른 물체 조절 (카메라 화면에서 물체를 누르면 나타남, js/transform-ui.js) -->
         <div id="objectTools" class="row tools" hidden><span>선택</span>
           <button id="objLayer" type="button">내 뒤로</button>

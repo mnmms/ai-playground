@@ -57,7 +57,7 @@ button:disabled,.btn[aria-disabled=true]{opacity:.35;cursor:default;pointer-even
 
 .controls{display:flex;flex-direction:column;gap:8px}
 .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
-.row>span:first-child{width:52px;font-size:12px;color:var(--sub)}
+.row>span:first-child{width:60px;flex:none;font-size:12px;color:var(--sub)}
 .row button,.row .btn{padding:5px 12px;font-size:14px}
 .tools{display:inline-flex;flex-wrap:wrap;gap:6px;align-items:center}
 .tools[hidden]{display:none}
@@ -71,3 +71,12 @@ button:disabled,.btn[aria-disabled=true]{opacity:.35;cursor:default;pointer-even
 .actions{display:flex;gap:8px;justify-content:center}
 .actions .btn{padding:10px 18px}
 .note{max-width:1200px;margin:0 auto 24px;padding:0 16px;font-size:12px;color:var(--sub)}
+
+/* 스티커 팩: 펼치면 썸네일 격자. <details>/<summary>는 HTML 기본 접기·펼치기 */
+.pack{flex:1;min-width:0}
+.pack summary{cursor:pointer;font-size:14px;color:var(--text);padding:4px 0;list-style-position:inside}
+.pack .credit{font-size:12px;color:var(--sub);margin-left:6px}
+.pack-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:6px;margin-top:6px}
+.pack-item{height:64px;padding:4px!important;border-radius:10px!important;background:#2a2f38!important}
+.pack-item img{max-width:100%;max-height:100%;object-fit:contain;pointer-events:none}
+.pack-item:hover{outline:2px solid var(--accent)}

@@ -6,9 +6,10 @@
 //   camera.js         카메라 켜기·끄기, 자르기·거울 반전, 좌표 변환
 //   render.js         매 프레임 그리기 (겹치는 순서)
 //   models.js         AI 모델 불러오기·바꾸기        ai/vision.js · ai/segmentation.js · ai/face-stickers.js
-//   overlays.js       화면에 놓인 물체(피사체) 목록·그리기·찾기
+//   overlays.js       화면에 놓인 물체(피사체·스티커) 목록·그리기·찾기
 //   transform-ui.js   물체 고르기·옮기기·조절 도구
 //   subject-upload.js 사진 → 사람 오려 피사체로
+//   sticker-pack.js   스티커 팩: 그림 스티커를 골라 화면에 놓기 (stickers/ 폴더가 있을 때만)
 //   options.js        옵션 버튼
 //   shoot.js          촬영 (타이머·한 컷)
 //   strip.js          네컷 판 그리기·저장·공유
@@ -18,6 +19,7 @@
 import './options.js';
 import './transform-ui.js';
 import './subject-upload.js';
+import './sticker-pack.js';
 import './shoot.js';
 import './pwa.js';
 import { renderStrip } from './strip.js';
