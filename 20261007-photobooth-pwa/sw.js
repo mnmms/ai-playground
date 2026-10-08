@@ -7,12 +7,20 @@
 // 생명주기: 등록(js/pwa.js) → install(처음 설치) → activate(이전 버전 정리) → fetch(요청마다)
 
 // 캐시 이름. 앱 파일 목록이나 전략을 바꾸면 버전을 올려야 이전 캐시가 정리됨
-const SHELL = 'shell-v4';     // 앱 화면 파일 (html·css·js·아이콘). v4: 스티커 팩 모듈 추가
-const RUNTIME = 'runtime-v1'; // 실행 중에 받는 파일 (MediaPipe 라이브러리·wasm·모델)
+//   [Cache API] 캐시 저장소는 "사이트(출처) 단위"라, 같은 사이트의 다른 앱(예: 허브 웹 사이트 안의 다른 PWA)과 같은 저장소를 씀
+//   → 이름 앞에 이 앱 이름(PREFIX)을 붙이고, 정리할 때도 이 앱 캐시만 지움 (다른 앱 캐시를 지우지 않게)
+const PREFIX = 'ai4cut-';
+const SHELL = `${PREFIX}shell-v5`;     // 앱 화면 파일 (html·css·js·아이콘). v5: 캐시 이름에 앱 이름, index.html 대신 './'만
+const RUNTIME = `${PREFIX}runtime-v1`; // 실행 중에 받는 파일 (MediaPipe 라이브러리·wasm·모델)
+// 이름 앞에 앱 이름을 붙이기 전(v4까지) 이 앱이 쓰던 캐시. 이 이름들만 골라 지움
+const LEGACY = ['shell-v1', 'shell-v2', 'shell-v3', 'shell-v4', 'runtime-v1'];
 // 앱 모듈 목록 (js/main.js 맨 위 주석과 같음). 모듈을 추가·삭제하면 여기도 고치고 SHELL 버전을 올림
 const MODULES = ['main', 'state', 'camera', 'render', 'models', 'status', 'overlays', 'transform-ui', 'subject-upload', 'sticker-pack',
   'options', 'ui', 'shoot', 'strip', 'pwa', 'ai/vision', 'ai/segmentation', 'ai/face-stickers'].map((m) => `js/${m}.js`);
-const FILES = ['./', 'index.html', 'style.css', ...MODULES, 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png'];
+// 첫 화면은 './'(폴더 주소)로만 캐시. 'index.html'을 따로 넣지 않는 이유:
+//   클린 URL을 쓰는 서버(허브 사이트)는 index.html 요청을 폴더 주소로 넘기는데(리다이렉트),
+//   넘겨받은 응답을 캐시해 두었다가 페이지 이동에 돌려주면 브라우저가 거부함
+const FILES = ['./', 'style.css', ...MODULES, 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 // install: 처음 설치될 때 앱 화면 파일을 미리 캐시에 넣음 (precache)
 self.addEventListener('install', (e) => {
@@ -21,9 +29,12 @@ self.addEventListener('install', (e) => {
   e.waitUntil(caches.open(SHELL).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
 });
 
-// activate: 새 버전이 켜질 때, 이름이 다른(옛 버전) 캐시를 지움
+// activate: 새 버전이 켜질 때, 이 앱의 옛 버전 캐시만 지움
+//   이 앱 이름(PREFIX)으로 시작하지만 지금 버전이 아닌 것 + 이름 규칙 전의 옛 이름(LEGACY)
+//   그 밖의 캐시(같은 사이트의 다른 앱 것)는 건드리지 않음
+const isOldOfThisApp = (k) => (k.startsWith(PREFIX) && ![SHELL, RUNTIME].includes(k)) || LEGACY.includes(k);
 self.addEventListener('activate', (e) => {
-  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => ![SHELL, RUNTIME].includes(k)).map((k) => caches.delete(k))))
+  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter(isOldOfThisApp).map((k) => caches.delete(k))))
     .then(() => self.clients.claim())); // clients.claim: 이미 열려 있는 페이지도 바로 이 서비스 워커가 관리
 });
 
