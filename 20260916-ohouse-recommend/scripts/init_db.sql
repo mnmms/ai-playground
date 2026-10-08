@@ -1,4 +1,5 @@
--- pgvector 확장 활성화
+-- 실행: Supabase 대시보드 SQL Editor 또는 psql로 이 파일 전체를 실행한다. (if not exists라 다시 실행해도 된다)
+-- [pgvector] Postgres에서 벡터(숫자 배열)를 저장하고 거리로 검색하게 해 주는 확장
 create extension if not exists vector;
 
 -- 상품 테이블
@@ -20,7 +21,7 @@ create table if not exists products (
 create table if not exists product_embeddings (
     id uuid primary key default gen_random_uuid(),
     product_id uuid references products(id) on delete cascade,
-    embedding vector(512),
+    embedding vector(512),  -- 512차원: 쓸 임베딩 모델이 정해지면 그 출력 차원에 맞춰 바꿔야 함
     created_at timestamptz default now()
 );
 
@@ -35,7 +36,7 @@ create table if not exists jobs (
     updated_at timestamptz default now()
 );
 
--- 유사도 검색 함수
+-- 유사도 검색 함수 [pgvector] `<=>`는 코사인 거리. 1 - 거리 = 유사도(1에 가까울수록 비슷)
 create or replace function match_products(
     query_embedding vector(512),
     match_count int default 10,
@@ -63,7 +64,7 @@ begin
 end;
 $$;
 
--- 인덱스
+-- 인덱스: ivfflat은 벡터 검색을 빠르게 하는 근사 검색 인덱스 [pgvector]. 데이터가 적을 때는 효과가 없다
 create index if not exists idx_products_status on products(status);
 create index if not exists idx_products_category on products(category);
 create index if not exists idx_product_embeddings_vector on product_embeddings

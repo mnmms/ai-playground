@@ -1,6 +1,8 @@
-from fastapi.testclient import TestClient
+# [pytest] `uv run pytest`로 실행. 서버를 띄우지 않고 앱을 바로 호출해 응답을 확인한다.
+from fastapi.testclient import TestClient  # [FastAPI/Starlette] 가짜 클라이언트로 API를 호출
 from app.main import app
 
+# DB를 쓰지 않는 뼈대 엔드포인트만 시험하므로 Supabase 키 없이도 통과한다.
 client = TestClient(app)
 
 

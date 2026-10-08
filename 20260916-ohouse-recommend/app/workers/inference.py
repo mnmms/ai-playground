@@ -9,5 +9,5 @@ async def process_inference_job(job_id: str, image_path: str) -> dict:
     3. 쿼리 임베딩 생성
     4. Vector DB 유사도 검색
     """
-    # TODO: 추론 파이프라인 구현
+    # TODO: 추론 파이프라인 구현. 위 1~4단계는 아직 하나도 만들지 않았다. (뼈대 단계)
     return {"job_id": job_id, "status": "completed", "results": []}
