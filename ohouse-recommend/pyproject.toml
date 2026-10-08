@@ -1,0 +1,22 @@
+[project]
+name = "ohouse-recommend"
+version = "0.1.0"
+description = "오늘의집 상품 스크래핑 기반 유사 상품 추천 서비스"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115.6",
+    "uvicorn[standard]>=0.34.0",
+    "supabase>=2.13.0",
+    "python-dotenv>=1.0.1",
+    "python-multipart>=0.0.20",
+    "pydantic>=2.10.5",
+    "pydantic-settings>=2.7.1",
+    "httpx>=0.28.1",
+    "pillow>=11.1.0",
+    "numpy>=2.2.2",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=9.0",
+]
