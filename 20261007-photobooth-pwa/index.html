@@ -1,7 +1,7 @@
 <!doctype html>
 <!--
   index.html — 화면 구조
-  [HTML] 화면 뼈대만 있고, 동작은 app.js(카메라·촬영·피사체)와 effects.js(AI 효과)가 담당합니다.
+  [HTML] 화면 뼈대만 있고, 동작은 js/ 폴더의 기능별 모듈이 담당합니다 (목록은 js/main.js 맨 위 주석).
   [PWA]  manifest 링크와 아이콘이 있어야 브라우저가 "설치 가능한 앱"으로 인식합니다.
   배치: 넓은 화면은 왼쪽(카메라·옵션) + 오른쪽(인생네컷 판), 좁은 화면(폰)은 위아래로 쌓임 (style.css)
 -->
@@ -64,15 +64,16 @@
           <button data-v="blush">볼터치</button>
           <button data-v="angry">빠직</button>
         </div>
-        <!-- 피사체: 사진을 올리면 사람만 자동으로 오려 화면에 세움. 끌어서 옮기고 아래 버튼으로 조절 -->
-        <div class="row subject"><span>피사체</span>
+        <!-- 피사체: 사진을 올리면 사람만 자동으로 오려 화면에 세움 (js/subject-upload.js) -->
+        <div class="row"><span>피사체</span>
           <label class="btn file">사진 추가<input id="subjectFile" type="file" accept="image/*" hidden></label>
-          <span id="subjectTools" class="tools" hidden>
-            <button id="subjectLayer" type="button">내 뒤로</button>
-            <label class="size">크기 <input id="subjectSize" type="range" min="20" max="200" value="100"></label>
-            <button id="subjectFlip" type="button">좌우 뒤집기</button>
-            <button id="subjectDelete" type="button">삭제</button>
-          </span>
+        </div>
+        <!-- 고른 물체 조절 (카메라 화면에서 물체를 누르면 나타남, js/transform-ui.js) -->
+        <div id="objectTools" class="row tools" hidden><span>선택</span>
+          <button id="objLayer" type="button">내 뒤로</button>
+          <label class="size">크기 <input id="objSize" type="range" min="20" max="200" value="100"></label>
+          <button id="objFlip" type="button">좌우 뒤집기</button>
+          <button id="objDelete" type="button">삭제</button>
         </div>
         <div class="row" data-group="layout" data-lock><span>배치</span>
           <button data-v="strip" aria-pressed="true">세로 1×4</button>
@@ -113,7 +114,8 @@
   </main>
   <p class="note">사진은 이 기기 안에서만 만들어지고 어디에도 올라가지 않습니다. 올린 피사체 사진도 마찬가지입니다.</p>
 
-  <!-- type="module": import/export를 쓰는 ES 모듈로 실행 (그래서 파일을 직접 열면 안 되고 서버가 필요) -->
-  <script type="module" src="app.js"></script>
+  <!-- type="module": import/export를 쓰는 ES 모듈로 실행 (그래서 파일을 직접 열면 안 되고 서버가 필요)
+       시작점 js/main.js가 기능별 모듈(js/*.js, js/ai/*.js)을 불러옴 -->
+  <script type="module" src="js/main.js"></script>
 </body>
 </html>

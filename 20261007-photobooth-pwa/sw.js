@@ -7,9 +7,12 @@
 // 생명주기: 등록(app.js) → install(처음 설치) → activate(이전 버전 정리) → fetch(요청마다)
 
 // 캐시 이름. 앱 파일 목록이나 전략을 바꾸면 v2로 올려야 이전 캐시가 정리됨
-const SHELL = 'shell-v2';     // 앱 화면 파일 (html·css·js·아이콘). v2: 화면 배치 변경(네컷 판 오른쪽, 피사체)
+const SHELL = 'shell-v3';     // 앱 화면 파일 (html·css·js·아이콘). v3: 기능별 모듈(js/)로 분리
 const RUNTIME = 'runtime-v1'; // 실행 중에 받는 파일 (MediaPipe 라이브러리·wasm·모델)
-const FILES = ['./', 'index.html', 'style.css', 'app.js', 'effects.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png'];
+// 앱 모듈 목록 (js/main.js 맨 위 주석과 같음). 모듈을 추가·삭제하면 여기도 고치고 SHELL 버전을 올림
+const MODULES = ['main', 'state', 'camera', 'render', 'models', 'status', 'overlays', 'transform-ui', 'subject-upload',
+  'options', 'ui', 'shoot', 'strip', 'pwa', 'ai/vision', 'ai/segmentation', 'ai/face-stickers'].map((m) => `js/${m}.js`);
+const FILES = ['./', 'index.html', 'style.css', ...MODULES, 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 // install: 처음 설치될 때 앱 화면 파일을 미리 캐시에 넣음 (precache)
 self.addEventListener('install', (e) => {

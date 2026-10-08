@@ -125,8 +125,9 @@ http://localhost:5173
 | 파일 | 내용 |
 |---|---|
 | `index.html`, `style.css` | 화면 |
-| `app.js` | 카메라, 매 프레임 그리기, 촬영·합성·저장 |
-| `effects.js` | MediaPipe 셀피 분할(배경)과 얼굴 랜드마크(스티커) |
+| `js/main.js` | 시작점. 기능별 모듈 목록은 이 파일 맨 위 주석과 DEVLOG "코드 구조" |
+| `js/*.js` | 카메라·그리기·촬영·네컷 판·물체 조절 등 기능별 모듈 |
+| `js/ai/*.js` | MediaPipe 불러오기, 사람 분할(배경·피사체), 얼굴 스티커 |
 | `sw.js`, `manifest.webmanifest`, `icons/` | PWA (오프라인 캐시, 설치) |
 | `demo/` | 결과 예시 그림 |
 | `DEVLOG.md` | 개발 기록: 기능별 출처(Web API·Canvas·PWA·MediaPipe)와 이유, 이슈, GPU·CPU, 다음 아이디어 |

@@ -37,6 +37,29 @@
 [PWA] manifest + Service Worker → 설치 가능, 한 번 받은 뒤 오프라인 동작
 ```
 
+**코드 구조:** 기능별 모듈로 나뉘어 있습니다. `index.html`은 `js/main.js` 하나만 불러오고, 각 모듈은 import될 때 자기 버튼·이벤트를 등록합니다. 파일마다 맨 위 주석에 역할이 있습니다.
+
+| 파일 | 역할 |
+|---|---|
+| `js/main.js` | 시작점: 모듈을 모으고 시작 순서만 정함 |
+| `js/state.js` | 공유 값: 상수(한 컷 크기), 옵션, 촬영 상태, 모델 |
+| `js/camera.js` | 카메라 켜기·끄기, 4:3 자르기·거울 반전, 좌표 변환 |
+| `js/render.js` | 매 프레임 그리기 (겹치는 순서) |
+| `js/models.js` | AI 모델 준비·교체 (필요할 때 한 번) |
+| `js/overlays.js` | 화면에 놓인 물체(피사체) 목록·그리기·누른 물체 찾기 |
+| `js/transform-ui.js` | 물체 고르기·끌기·조절 도구 |
+| `js/subject-upload.js` | 사진 → 사람 오려 피사체로 |
+| `js/options.js` | 옵션 버튼 |
+| `js/shoot.js` | 촬영 (타이머·한 컷) |
+| `js/strip.js` | 네컷 판 그리기·저장·공유 |
+| `js/ui.js`, `js/status.js` | 버튼 상태(잠금·문구), 상태 줄 |
+| `js/pwa.js` | 서비스 워커 등록·앱 설치 버튼 |
+| `js/ai/vision.js` | MediaPipe 불러오기, GPU/CPU 선택 |
+| `js/ai/segmentation.js` | 분할 마스크 → 사람 오리기, 배경 그리기 |
+| `js/ai/face-stickers.js` | 얼굴 랜드마크 → 얼굴 스티커 그리기 |
+
+처음에는 `app.js`와 `effects.js` 두 파일에 모든 로직이 있었는데, 기능을 찾고 이해하기 어려워서 나눴습니다(동작은 그대로).
+
 **핵심 설계 두 가지**
 1. **비디오를 직접 보여 주지 않고 캔버스에 다시 그린다.** 배경 교체, 피사체, 스티커는 `<video>` 위에 겹칠 수 없어서 캔버스에서 합쳐야 합니다. 촬영은 화면 캔버스를 복사하는 것이라, 보이는 것과 찍히는 것이 정확히 같습니다.
 2. **네컷 판도 캔버스 하나다.** 오른쪽 판은 처음부터 최종 결과물 크기의 캔버스이고, 찍을 때마다 빈 칸에 그려 넣습니다. 저장할 때는 이 캔버스를 그대로 PNG로 만듭니다(따로 합성하는 단계가 없음).
@@ -58,7 +81,7 @@
 | 설치 | 없음 | 라이브러리(JS·WebAssembly)와 모델 파일 다운로드 필요 |
 | 실행 조건 | https 또는 localhost, 사용자 권한 허용 | WebAssembly 지원 브라우저, GPU 모드는 WebGL2 |
 | 대체 | 사실상 대체 불가 (브라우저에서 카메라를 여는 표준 방법) | TensorFlow.js, ONNX Runtime Web, Transformers.js 등으로 대체 가능 |
-| 이 앱에서 | `app.js`의 `startCamera()` | `effects.js`의 `loadSegmenter()`, `loadFace()` |
+| 이 앱에서 | `js/camera.js`의 `startCamera()` | `js/ai/vision.js`의 `loadSegmenter()`, `loadFace()` |
 
 둘은 서로 몰라도 됩니다. MediaPipe는 `<video>`, `<canvas>`, 이미지 등 무엇이든 프레임으로 받습니다. 그래서 카메라 대신 동영상 파일이나 사진을 넣어도 똑같이 동작합니다. 테스트에서 가짜 카메라를 쓸 수 있었던 이유이기도 합니다.
 
@@ -67,7 +90,7 @@
 ## 3. 기능별 설명
 
 ### 3-1. 카메라 켜기: [Web API] `navigator.mediaDevices.getUserMedia()`
-`app.js` → `startCamera()`
+`js/camera.js` → `startCamera()`, `stopCamera()`
 
 - `facingMode: 'user'`: 전면(셀카) 카메라를 요청합니다.
 - `width/height: { ideal }`: "가능하면 이 크기"라는 뜻입니다. `exact`를 쓰면 카메라가 지원하지 않을 때 실패하므로, 실패하지 않는 `ideal`을 썼습니다.
@@ -77,21 +100,21 @@
 - **카메라 끄기 [Web API] `MediaStreamTrack.stop()`:** `stopCamera()`에서 스트림의 트랙을 모두 멈춥니다. 비디오만 멈추면 카메라 장치는 계속 켜져 있으므로(표시등도 켜짐), 트랙을 멈춰야 장치를 실제로 놓아줍니다. 다시 켜면 `getUserMedia`를 새로 부릅니다. 촬영 도중 끄면 카운트다운이 멈추고, 찍은 컷은 남아서 다시 켜면 이어서 찍을 수 있습니다.
 
 ### 3-2. 4:3 자르기와 거울 반전: [Canvas] `drawImage`, `translate`, `scale`
-`app.js` → `cropRect()`, `drawFrame()`, `toView()`
+`js/camera.js` → `cropRect()`, `drawFrame()`, `toView()`
 
 - 카메라 비율(16:9, 4:3 등)은 기기마다 다릅니다. 그래서 가운데를 4:3으로 잘라 냅니다. `drawImage`의 9개 인자 형태로 원본의 일부만 그릴 수 있습니다.
 - `translate(폭, 0)` + `scale(-1, 1)`로 좌우를 반전합니다. 셀카는 거울처럼 보여야 자연스럽기 때문입니다.
 - `toView()`는 MediaPipe 좌표(원본 기준 0~1)를 화면 좌표로 바꿉니다. **자르기와 반전을 똑같이 적용해야** 스티커가 얼굴에 맞습니다(4장 이슈 3).
 
 ### 3-3. 매 프레임 루프: [Web API] `requestAnimationFrame`, `performance.now()`
-`app.js` → `loop()`
+`js/render.js` → `loop()`
 
 - `requestAnimationFrame`은 화면 갱신 직전에 호출됩니다. 탭이 안 보이면 멈추므로 배터리를 아낍니다.
 - **[MediaPipe] VIDEO 모드의 규칙:** 프레임 시각이 계속 커져야 합니다. 그래서 `Math.max(now, 이전 + 1)`로 같은 값이 두 번 들어가지 않게 했습니다.
 - 상태 줄에 fps와 **모델별 처리 시간(ms, 이동 평균)** 을 보여 줍니다. 한 프레임에 33ms를 넘으면 30fps를 낼 수 없습니다.
 
 ### 3-4. MediaPipe 준비: [MediaPipe] `FilesetResolver`, `createFromOptions`, `delegate`
-`effects.js` → `vision()`, `create()`
+`js/ai/vision.js` → `vision()`, `create()` · 모델 준비·교체는 `js/models.js`
 
 - **동적 `import()` [JS]:** 효과를 처음 고를 때만 라이브러리를 받습니다. 첫 화면이 빨리 뜨게 하려는 것입니다.
 - `FilesetResolver.forVisionTasks()`: 브라우저에 맞는 WebAssembly 엔진을 불러옵니다(SIMD 지원 여부를 자동으로 판단).
@@ -100,7 +123,7 @@
 - `task.close()`, `result.close()`: 모델과 결과가 잡고 있는 메모리(GPU 텍스처 등)를 해제합니다. 결과를 닫지 않으면 메모리가 계속 늘어납니다.
 
 ### 3-5. 배경 바꾸기: [MediaPipe] Selfie Segmenter + [Canvas] 합성
-`effects.js` → `cutPerson()`, `drawBackground()`
+`js/ai/segmentation.js` → `cutPerson()`, `drawBackground()`
 
 1. **[MediaPipe]** `segmentForVideo()`가 픽셀마다 "사람일 확률(0~1)" 마스크를 줍니다(`confidenceMasks[0]`, 모델 입력은 256×256).
 2. **확률 → 투명도:** 0.3 아래는 투명, 0.7 위는 불투명, 그 사이는 서서히 바뀝니다. 확률을 그대로 쓰면 경계가 번지고, 0.5로 딱 자르면 계단처럼 보여서 중간 방식을 택했습니다.
@@ -111,7 +134,7 @@
    - 스튜디오: 원형 그라데이션
 
 ### 3-6. 얼굴 스티커: [MediaPipe] Face Landmarker + [Canvas] 도형
-`effects.js` → `drawStickers()`
+`js/ai/face-stickers.js` → `drawFaceStickers()`
 
 `detectForVideo()`가 얼굴마다 점 478개 `{x, y, z}`를 줍니다(최대 4명, `numFaces: 4`). 그중 몇 개만 썼습니다.
 
@@ -128,7 +151,7 @@
 - **빠직(💢):** 이마(10번)에서 고개 각도만큼 돌린 좌표계로 옮긴 뒤, 얼굴 기준 오른쪽 위로 이동해 그립니다. 💢는 "ㄱ"자로 꺾인 곡선 조각 하나(`quadraticCurveTo`, 2차 베지어 곡선)를 90°씩 돌려 네 번 그린 것이고, 가운데에 십자 틈이 생깁니다. 처음엔 작고 가늘어 별처럼 보여서 크기·굵기를 키웠습니다. "빠직!" 글자도 함께 그렸다가(`strokeText` 위에 `fillText`) 사용자 요청으로 뺐습니다.
 
 ### 3-7. 촬영: [JS] async/await + [Canvas] 캔버스 복사 + [CSS] 전환
-`app.js` → `onShoot()`, `takeShot()`, `countdown()`, `flash()`, `updateUI()`
+`js/shoot.js` → `onShoot()`, `takeShot()`, `countdown()`, `flash()` · 버튼 잠금은 `js/ui.js` → `updateUI()`
 
 - **타이머 3초·5초:** 버튼을 한 번 누르면 카운트다운 → 촬영을 네 번 반복합니다. 카운트다운은 `await sleep(1000)` 반복이고, `async` 함수라서 순서대로 읽힙니다.
 - **타이머 없음:** 기다림 없이 네 장을 연달아 찍으면 의미가 없어서, **버튼을 누를 때마다 한 컷**을 찍게 했습니다(버튼 문구: "2번째 컷 찍기").
@@ -137,7 +160,7 @@
 - 플래시는 흰 막을 순간 불투명하게 했다가 CSS `transition`으로 사라지게 합니다. `requestAnimationFrame`을 두 번 거치는 이유는 브라우저가 "불투명" 상태를 한 번 그린 뒤에 클래스를 빼야 전환이 보이기 때문입니다.
 
 ### 3-8. 네컷 판·저장·공유: [Canvas] `toBlob` + [Web API] Blob URL, Web Share
-`app.js` → `stripLayout()`, `renderStrip()`, `finish()`, `resetShots()`
+`js/strip.js` → `layout()`, `renderStrip()`, `finishStrip()`, `resetStrip()`
 
 - 여백·간격·글자 영역으로 전체 크기를 계산한 뒤, `i % cols`와 `floor(i / cols)`로 칸마다 위치를 정합니다.
   - 세로 1×4: 696×2110
@@ -150,7 +173,7 @@
 - **[Web API] Web Share API (`navigator.share({ files })`):** 폰의 공유 시트(카톡, 인스타 등)를 엽니다. `navigator.canShare`로 파일 공유가 되는 기기에서만 버튼을 보여 줍니다.
 
 ### 3-9. 피사체 두기: [Web API] File·createImageBitmap·Pointer Events + [MediaPipe] 분할(IMAGE 모드)
-`app.js` → 3번 절(`subjects`, `select()`, `updateSel()`, pointer 이벤트), `effects.js` → `cutoutImage()`, `trim()`
+`js/subject-upload.js`(사진 올리기), `js/overlays.js`(물체 목록·그리기·찾기), `js/transform-ui.js`(고르기·끌기·도구), `js/ai/segmentation.js` → `cutoutImage()`, `trim()`
 
 인생네컷의 "연예인 프레임"처럼, 사진을 올리면 그 안의 사람을 오려 내 화면에 함께 세우는 기능입니다.
 
@@ -169,7 +192,7 @@
 9. 피사체는 거울 반전하지 않습니다. 올린 사진의 글자가 뒤집히지 않게 하려는 것이고, 필요하면 "좌우 뒤집기"로 직접 바꿉니다.
 
 ### 3-10. PWA: [PWA] Web App Manifest, Service Worker, Cache API
-`manifest.webmanifest`, `sw.js`, `app.js` 마지막 부분
+`manifest.webmanifest`, `sw.js`, `js/pwa.js`
 
 - **매니페스트:** 이름, 아이콘(192·512 PNG, maskable), `display: standalone`(주소창 없는 앱 화면), `start_url`. 브라우저가 "설치 가능"으로 판단하는 조건입니다(JSON이라 파일 안에 주석을 달 수 없어 여기에 설명).
 - **서비스 워커:** 페이지와 별개로 도는 스크립트입니다. 요청을 가로채 캐시를 관리합니다.
