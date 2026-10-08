@@ -1,0 +1,22 @@
+{
+  "name": "무한도전 자막",
+  "credit": "@squid_crusher",
+  "source": "stickers/source/sheet-squid_crusher.jpg",
+  "extract": "python tools/extract_stickers.py stickers/source/sheet-squid_crusher.jpg stickers/muhan --dilate 4 --merge 11+12 --hsplit 5@598 --drop 15",
+  "items": [
+    { "file": "01.png", "name": "무한도전" },
+    { "file": "02.png", "name": "뭐래" },
+    { "file": "03.png", "name": "왜저래?" },
+    { "file": "04.png", "name": "꿈은 없고요" },
+    { "file": "05.png", "name": "그냥 놀고 싶습니다" },
+    { "file": "06.png", "name": "해골" },
+    { "file": "07.png", "name": "정색" },
+    { "file": "08.png", "name": "한계임박" },
+    { "file": "09.png", "name": "두뇌풀가동" },
+    { "file": "10.png", "name": "울화통" },
+    { "file": "11.png", "name": "관심없어" },
+    { "file": "12.png", "name": "꿀꺽" },
+    { "file": "13.png", "name": "히잉" },
+    { "file": "14.png", "name": "정신차려 이 각박한 세상속에서" }
+  ]
+}
