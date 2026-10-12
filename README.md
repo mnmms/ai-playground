@@ -15,7 +15,6 @@
 | 날짜 | 폴더 | 종류 | 실행 |
 |---|---|---|---|
 | 2026-10-07 | [웹캠 AI 네컷 PWA](20261007-photobooth-pwa/) | 개발 | [실행 방법](20261007-photobooth-pwa/README.md#실행-내-컴퓨터) |
-| 2026-09-16 | [오늘의집 상품 추천 API (뼈대)](20260916-ohouse-recommend/) | 개발 | [실행 방법](20260916-ohouse-recommend/README.md#실행-내-컴퓨터) |
 
 전체 목록과 데모는 허브에서 `npm run playground`로 봅니다. 새 실험을 만들면 이 표에도 한 줄 추가합니다.
 - API 키는 그 폴더의 `.env`에만 두고, 키 이름만 `.env.example`에 적습니다. `.env`는 git에 올라가지 않습니다.
