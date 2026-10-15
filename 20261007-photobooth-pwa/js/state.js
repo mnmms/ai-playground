@@ -19,7 +19,8 @@ export const options = { bg: 'none', sticker: 'none', layout: 'strip', frame: '#
 
 // 실행 중 상태
 //   camOn: 카메라가 켜져 있나, shots: 찍은 컷(캔버스, 최대 4), running: 타이머 촬영 진행 중
-export const app = { camOn: false, shots: [], running: false };
+//   facing: 쓰는 카메라 방향 'user'(전면, 거울처럼 좌우 반전) / 'environment'(후면, 반전 없음) — camera.js가 바꾸고 기억
+export const app = { camOn: false, shots: [], running: false, facing: 'user' };
 
 // AI 모델 (models.js가 채움). 값: { task, delegate } / 'loading' / null
 //   seg = 카메라용 분할(VIDEO 모드), segImage = 피사체 사진용 분할(IMAGE 모드), face = 얼굴 랜드마크

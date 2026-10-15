@@ -15,15 +15,27 @@ import { drawFaceStickers } from './ai/face-stickers.js';
 import { drawOverlays } from './overlays.js';
 import { needSeg } from './models.js';
 import { updateSelBox } from './transform-ui.js';
-import { setFps } from './status.js';
+import { setFps, setNotice } from './status.js';
 
-let lastTs = 0, frames = 0, fpsAt = performance.now();
+let lastTs = 0, frames = 0, slowSeconds = 0;
 const ema = (old, v) => (old ? old * 0.9 + v * 0.1 : v);  // 이동 평균: ms 값이 프레임마다 튀지 않게
 
+let lastError = '';
 function loop() {
   // [Web API] requestAnimationFrame: 화면 갱신 직전에 호출 (보통 초당 60번). 탭이 안 보이면 멈춰 배터리를 아낌
   requestAnimationFrame(loop);
   if (!app.camOn || video.readyState < 2) return;         // 카메라가 꺼졌거나 첫 프레임 전
+  // 모델(MediaPipe)이 한 프레임에서 오류를 내도 화면이 얼지 않게: 그 프레임은 카메라 화면만 그리고 안내를 보여 줌
+  //   (폰에서 GPU·메모리 오류가 가끔 나는데, 예외가 그대로 올라가면 그 뒤 프레임이 멈춘 것처럼 보임)
+  try { drawScene(); } catch (e) {
+    console.error(e);
+    if (String(e) !== lastError) { lastError = String(e); setNotice(`효과 처리 중 오류가 나서 원본을 보여 줍니다 (${e.name ?? 'Error'}).`, 5000); }
+    try { drawFrame(ctx, video); drawOverlays(ctx, 'front'); } catch { /* 화면만이라도 계속 */ }
+  }
+  frames++;                                               // 실제로 한 프레임을 그렸을 때만 셈
+}
+
+function drawScene() {
   // [MediaPipe] VIDEO 모드는 시각 값이 반드시 계속 커져야 함 (같은 값이 두 번 들어가면 오류)
   const ts = Math.max(performance.now(), lastTs + 1); lastTs = ts;
 
@@ -50,11 +62,21 @@ function loop() {
   }
   drawOverlays(ctx, 'front');                              // ⑤
   updateSelBox();
-
-  // 1초마다 fps 계산
-  frames++;
-  const now = performance.now();
-  if (now - fpsAt > 1000) { setFps(Math.round((frames * 1000) / (now - fpsAt))); frames = 0; fpsAt = now; }
 }
+
+// 1초마다 fps 표시: 그 1초 동안 실제로 그린 프레임 수. 영상이 멈춰 못 그리면 0으로 보임 (예전에는 마지막 값이 그대로 남아 멈춘 걸 알기 어려웠음)
+//   효과를 켰는데 4초 연속 2fps 미만이면 폰이 감당하지 못하는 것이라 효과를 끄고 안내 (화면이 사실상 멈춘 채로 두지 않으려고)
+setInterval(() => {
+  const fps = frames; frames = 0;
+  setFps(fps);
+  const effectsOn = options.bg !== 'none' || options.sticker !== 'none';
+  slowSeconds = app.camOn && !document.hidden && effectsOn && fps > 0 && fps < 2 ? slowSeconds + 1 : 0;
+  if (slowSeconds >= 4) {
+    slowSeconds = 0;
+    options.bg = 'none'; options.sticker = 'none';
+    document.querySelectorAll('.row[data-group="bg"] button, .row[data-group="sticker"] button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === 'none')));
+    setNotice('처리가 너무 느려 효과를 껐습니다. "처리"를 "CPU만"으로 바꿔 보세요.', 8000);
+  }
+}, 1000);
 
 export function startLoop() { requestAnimationFrame(loop); }

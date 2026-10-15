@@ -36,7 +36,8 @@
         <canvas id="view" aria-label="카메라 화면"></canvas>
         <!-- [Web API] 카메라 스트림을 받는 비디오. 직접 보여 주지 않고 캔버스에 다시 그리는 재료로만 씀
              playsinline: iOS에서 전체 화면으로 튀어나가지 않게, muted: 자동 재생 허용 조건 -->
-        <video id="video" playsinline muted hidden></video>
+        <!-- hidden(display:none) 대신 화면 밖 1px로 숨김: 폰(iOS Safari)은 안 보이는 video의 프레임 갱신을 멈춰 화면이 얼 수 있음 (style.css .src) -->
+        <video id="video" class="src" playsinline muted autoplay></video>
         <!-- 고른 물체 둘레 점선 + 핸들 (캔버스 밖 요소라 촬영 사진에는 찍히지 않음, js/transform-ui.js)
              h-rot(●, 위): 끌면 회전 / h-size(■, 오른쪽 아래): 끌면 크기 -->
         <div id="sel" class="sel" hidden>
@@ -48,6 +49,8 @@
         <p id="msg" class="msg">카메라를 켜는 중…</p>     <!-- 카메라 꺼짐·오류 안내 -->
         <!-- 카메라 켜기/끄기 ([Web API] MediaStreamTrack.stop으로 카메라 장치를 실제로 놓아줌) -->
         <button id="cam" class="cam" aria-pressed="true">카메라 끄기</button>
+        <!-- 전면 ↔ 후면 전환: 카메라가 여러 개인 폰·태블릿에서만 보임 (js/camera.js) -->
+        <button id="flip" class="cam flip" type="button" aria-label="전면·후면 카메라 전환" hidden>↻ 후면</button>
       </section>
       <!-- fps, 모델이 쓰는 장치(GPU/CPU), 모델별 처리 시간(ms) -->
       <p id="status" class="status"></p>

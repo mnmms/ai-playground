@@ -28,7 +28,12 @@ function normalizeRot(r) {
 // ── 1. 고르기·옮기기 (물체 자체를 끌기) ──
 // [Web API] Pointer Events: 마우스·터치·펜을 pointerdown/move/up 한 가지로 처리
 let drag = null;                                          // { dx, dy }: 누른 점과 물체 중심의 차이 (끌 때 중심이 튀지 않게)
+// 폰에서 끌 때 글자·캔버스가 선택돼 화면이 같이 끌리는 것을 막음 (style.css의 user-select:none과 같이)
+view.addEventListener('selectstart', (e) => e.preventDefault());
+view.addEventListener('contextmenu', (e) => e.preventDefault());   // 길게 누르면 뜨는 메뉴
+view.addEventListener('dragstart', (e) => e.preventDefault());
 view.addEventListener('pointerdown', (e) => {
+  e.preventDefault();                                     // 브라우저 기본 동작(글자 선택·확대 등) 시작 방지
   const p = clientToCanvas(e);
   const i = hitTest(p);
   select(i);
@@ -50,7 +55,7 @@ function bindHandle(el, onStart, onMove) {
   let start = null;
   el.addEventListener('pointerdown', (e) => {
     const o = selected(); if (!o) return;
-    e.stopPropagation();                                  // 아래 캔버스의 "고르기·옮기기"로 넘어가지 않게
+    e.preventDefault(); e.stopPropagation();              // 기본 동작 방지 + 아래 캔버스의 "고르기·옮기기"로 넘어가지 않게
     start = onStart(o, clientToCanvas(e));
     el.setPointerCapture(e.pointerId);
   });

@@ -21,6 +21,7 @@ export function updateUI() {
 
   $('#again').disabled = n === 0 || app.running;
   $('#save').setAttribute('aria-disabled', String(n < 4)); // 네 칸이 다 차야 저장 가능
+  $('#flip').disabled = !app.camOn || app.running;          // 촬영(카운트다운) 중에는 전면·후면 전환 잠금
   $('#cam').textContent = app.camOn ? '카메라 끄기' : '카메라 켜기';
   $('#cam').setAttribute('aria-pressed', String(app.camOn));
   renderStatus();
