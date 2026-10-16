@@ -39,10 +39,11 @@
         <!-- hidden(display:none) 대신 화면 밖 1px로 숨김: 폰(iOS Safari)은 안 보이는 video의 프레임 갱신을 멈춰 화면이 얼 수 있음 (style.css .src) -->
         <video id="video" class="src" playsinline muted autoplay></video>
         <!-- 고른 물체 둘레 점선 + 핸들 (캔버스 밖 요소라 촬영 사진에는 찍히지 않음, js/transform-ui.js)
-             h-rot(●, 위): 끌면 회전 / h-size(■, 오른쪽 아래): 끌면 크기 -->
+             h-rot(●, 위): 끌면 회전 / h-size(■, 오른쪽 아래): 끌면 크기 / h-del(×, 오른쪽 위): 누르면 삭제 -->
         <div id="sel" class="sel" hidden>
           <span class="h h-rot" title="끌어서 회전"></span>
           <span class="h h-size" title="끌어서 크기 조절"></span>
+          <span class="h h-del" role="button" aria-label="삭제" title="삭제"></span>
         </div>
         <div id="count" class="count" hidden></div>       <!-- 카운트다운 숫자 -->
         <div id="flash" class="flash"></div>               <!-- 촬영 순간 흰 플래시 -->

@@ -3,6 +3,7 @@
 // 마우스·터치로
 //   - 물체를 누르면 고르고, 끌면 옮김
 //   - 점선 상자 오른쪽 아래 핸들(■)을 끌면 크기, 위쪽 둥근 핸들(●)을 끌면 회전 (0° 근처에서는 똑바로 붙음)
+//   - 점선 상자 오른쪽 위 모서리의 빨간 ×를 누르면 삭제
 //   - 물체 위에서 마우스 휠 = 크기, Shift + 휠 = 회전
 // 키보드로 (물체를 고른 상태에서)
 //   - 방향키 = 2px 이동 (Shift와 함께 10px), Delete·Backspace = 삭제, Esc = 고르기 해제
@@ -75,6 +76,10 @@ bindHandle($('#sel .h-rot'),
   () => ({}),
   (o, p) => { o.rot = normalizeRot(Math.atan2(p.y - o.cy, p.x - o.cx) + Math.PI / 2); });
 
+// 삭제 버튼(×): 점선 상자 오른쪽 위 모서리. 누르는 순간 아래 캔버스로 넘어가 다른 물체가 골라지지 않게 막고, 뗄 때(click) 삭제
+$('#sel .h-del').addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); });
+$('#sel .h-del').addEventListener('click', (e) => { e.stopPropagation(); removeSelected(); });
+
 // ── 3. 마우스 휠: 크기 / Shift + 휠: 회전 ──
 // 물체 위에서만 가로챔 (빈 곳에서는 원래대로 페이지 스크롤)
 //   [Web API] passive: false — preventDefault로 스크롤을 막으려면 꼭 필요
@@ -112,6 +117,7 @@ export function updateSelBox() {
     width: `${(w / SHOT_W) * 100}%`, height: `${(h / SHOT_H) * 100}%`,
     transform: `rotate(${o.rot}rad)`,
   });
+  sel.style.setProperty('--rot', `${o.rot}rad`);          // × 버튼이 상자와 같이 돌아가도 똑바로 서 있게 (style.css .h-del)
 }
 
 // ── 6. 도구 줄 ──
