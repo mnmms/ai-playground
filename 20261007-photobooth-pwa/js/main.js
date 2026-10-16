@@ -14,6 +14,7 @@
 //   shoot.js          촬영 (타이머·한 컷)
 //   strip.js          네컷 판 그리기·저장·공유
 //   ui.js · status.js 버튼 상태, 상태 줄
+//   ai/               모델 쪽 (직접 개선하는 영역, js/ai/README.md): config(값) · vision(모델 만들기) · segmentation · face-stickers · guard(느리면 효과 끄기)
 //   pwa.js            서비스 워커·앱 설치
 
 import './options.js';

@@ -1,0 +1,81 @@
+<!doctype html>
+<!--
+  lab/index.html — 모델 실험실 (개발용, 앱과 따로 열림)
+  AI 네컷 앱의 모델 코드(js/ai/*)만 불러와서, 사진 한 장 또는 카메라로 결과를 눈으로 보며 값을 바꿔 볼 수 있습니다.
+  앱의 카메라·옵션·네컷 판 코드는 쓰지 않으므로 모델만 따로 개선·확인하기 좋습니다. 사용법은 js/ai/README.md.
+  열기: 이 앱 폴더에서 서버를 켜고(python -m http.server 5173) http://localhost:5173/lab/
+-->
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>AI 네컷 모델 실험실</title>
+  <style>
+    :root{--bg:#0f1115;--surface:#171a20;--text:#e9ecf1;--sub:#9aa3b2;--line:#2a2f38;--accent:#ff6b9a;color-scheme:dark}
+    *{box-sizing:border-box}[hidden]{display:none!important}
+    body{margin:0;background:var(--bg);color:var(--text);font:14px/1.5 system-ui,-apple-system,"Malgun Gothic",sans-serif}
+    header{display:flex;align-items:baseline;gap:14px;padding:14px 16px;max-width:1200px;margin:0 auto}
+    h1{font-size:18px;margin:0}a{color:var(--sub)}
+    main{max-width:1200px;margin:0 auto;padding:0 16px 32px;display:grid;grid-template-columns:minmax(0,640px) minmax(280px,1fr);gap:20px;align-items:start}
+    @media (max-width:900px){main{grid-template-columns:1fr}}
+    canvas{display:block;width:100%;aspect-ratio:4/3;background:#000;border-radius:12px}
+    #stat{margin:8px 2px;font-size:12px;color:var(--sub);min-height:18px}
+    .ctl{display:flex;flex-direction:column;gap:12px}
+    .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+    .row>span:first-child{width:56px;flex:none;font-size:12px;color:var(--sub)}
+    button,.btn,select{font:inherit;color:var(--text);background:var(--surface);border:1px solid var(--line);border-radius:999px;padding:5px 12px;cursor:pointer}
+    button[aria-pressed=true]{background:var(--text);color:var(--bg);border-color:var(--text)}
+    .sl{display:grid;grid-template-columns:90px 1fr 52px;gap:8px;align-items:center;font-size:13px}
+    .sl input{width:100%;accent-color:var(--accent)}.sl output{text-align:right;color:var(--sub);font-variant-numeric:tabular-nums}
+    pre{margin:0;padding:10px 12px;background:var(--surface);border:1px solid var(--line);border-radius:10px;font:12px/1.55 ui-monospace,Consolas,monospace;overflow:auto;max-height:260px}
+    .hint{font-size:12px;color:var(--sub);margin:0}
+  </style>
+</head>
+<body>
+  <header><h1>모델 실험실</h1><a href="../">← AI 네컷 앱</a><a href="../js/ai/README.md">사용법(js/ai/README.md)</a></header>
+  <main>
+    <section>
+      <canvas id="out" width="640" height="480" aria-label="모델 결과"></canvas>
+      <p id="stat">사진을 올리거나 카메라를 켜세요.</p>
+    </section>
+    <section class="ctl">
+      <div class="row"><span>입력</span>
+        <label class="btn">사진 올리기<input id="file" type="file" accept="image/*" hidden></label>
+        <button id="cam" type="button" aria-pressed="false">카메라 켜기</button>
+      </div>
+      <div class="row" id="kind"><span>모델</span>
+        <button data-v="seg" aria-pressed="true">배경 분할</button>
+        <button data-v="face">얼굴 랜드마크</button>
+      </div>
+      <div class="row" id="views-seg"><span>보기</span>
+        <button data-v="original">원본</button>
+        <button data-v="mask">마스크</button>
+        <button data-v="cutout" aria-pressed="true">오린 사람</button>
+        <button data-v="blur">흐림 합성</button>
+        <button data-v="pastel">파스텔 합성</button>
+        <button data-v="studio">스튜디오 합성</button>
+      </div>
+      <div class="row" id="views-face" hidden><span>보기</span>
+        <button data-v="points" aria-pressed="true">점 478개</button>
+        <button data-v="cat">고양이</button>
+        <button data-v="glasses">안경</button>
+        <button data-v="blush">볼터치</button>
+        <button data-v="angry">빠직</button>
+      </div>
+      <div class="row" id="device"><span>처리</span>
+        <button data-v="auto" aria-pressed="true">자동(GPU 먼저)</button>
+        <button data-v="CPU">CPU만</button>
+      </div>
+      <div id="params">
+        <p class="hint">값을 바꾸면 바로 반영됩니다. 마음에 들면 아래 JSON을 js/ai/config.js의 <code>AI_CONFIG</code>에 옮겨 적으세요.</p>
+        <div class="sl"><span>마스크 low</span><input id="mLow" type="range" min="0" max="1" step="0.01"><output id="mLowV"></output></div>
+        <div class="sl"><span>마스크 high</span><input id="mHigh" type="range" min="0" max="1" step="0.01"><output id="mHighV"></output></div>
+        <div class="sl"><span>흐림(px)</span><input id="blur" type="range" min="0" max="40" step="1"><output id="blurV"></output></div>
+        <div class="sl"><span>최대 얼굴 수</span><input id="faces" type="range" min="1" max="8" step="1"><output id="facesV"></output></div>
+      </div>
+      <pre id="cfg"></pre>
+    </section>
+  </main>
+  <script type="module" src="lab.js"></script>
+</body>
+</html>

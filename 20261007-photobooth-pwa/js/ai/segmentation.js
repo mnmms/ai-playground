@@ -3,6 +3,8 @@
 // 흐름: MediaPipe 마스크(픽셀마다 사람일 확률) → 투명도 그림 → Canvas 합성(destination-in)으로 사람만 남김
 // 카메라 화면(매 프레임)과 올린 사진(피사체, 한 번) 둘 다 같은 방식을 씁니다.
 
+import { AI_CONFIG } from './config.js';
+
 // [Canvas] 화면에 보이지 않는 작업용 캔버스 (매 프레임 새로 만들지 않고 재사용)
 const maskCanvas = document.createElement('canvas');   // 마스크를 투명도 그림으로 바꿔 담는 곳
 const personCanvas = document.createElement('canvas'); // 카메라 프레임에서 사람만 오려 낸 결과
@@ -16,10 +18,10 @@ function maskToAlpha(mask) {
   if (maskCanvas.width !== w || maskCanvas.height !== h) { maskCanvas.width = w; maskCanvas.height = h; }
   const mctx = maskCanvas.getContext('2d');
   const img = mctx.createImageData(w, h);                 // [Canvas] RGBA 픽셀 배열 (픽셀당 4칸)
+  const { low, high } = AI_CONFIG.mask;                   // config.js: low 아래 완전 투명, high 위 완전 불투명, 사이는 서서히
   for (let i = 0; i < prob.length; i++) {
-    // 확률 → 투명도. 0.3 아래 완전 투명, 0.7 위 완전 불투명, 사이는 서서히
-    //   (그대로 쓰면 경계가 번지고, 0.5로 딱 자르면 계단처럼 보여서 중간을 택함)
-    const a = Math.min(1, Math.max(0, (prob[i] - 0.3) / 0.4));
+    // 확률 → 투명도 (그대로 쓰면 경계가 번지고, 0.5로 딱 자르면 계단처럼 보여서 중간을 택함)
+    const a = Math.min(1, Math.max(0, (prob[i] - low) / (high - low)));
     img.data[i * 4 + 3] = a * 255;                        // 4칸 중 알파만 씀
   }
   mctx.putImageData(img, 0, 0);
@@ -40,10 +42,10 @@ function applyMask(out, source, sw, sh) {
   return out;
 }
 
-// 카메라 프레임에서 사람만 남긴 전체 프레임 (매 프레임 호출)
+// 카메라 프레임에서 사람만 남긴 전체 프레임 (매 프레임 호출). video 대신 이미지를 넘겨도 됨 (실험실)
 export function cutPerson(video, mask) {
   maskToAlpha(mask);
-  return applyMask(personCanvas, video, video.videoWidth, video.videoHeight);
+  return applyMask(personCanvas, video, video.videoWidth || video.naturalWidth || video.width, video.videoHeight || video.naturalHeight || video.height);
 }
 
 // 올린 사진에서 사람만 오려 내기 → 사람 둘레에 맞춰 자른 투명 배경 캔버스 (사람이 없으면 null)
@@ -63,7 +65,7 @@ export function trim(canvas) {
   const data = canvas.getContext('2d').getImageData(0, 0, w, h).data; // [Canvas] 픽셀 읽기
   let x0 = w, y0 = h, x1 = -1, y1 = -1;
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    if (data[(y * w + x) * 4 + 3] > 40) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    if (data[(y * w + x) * 4 + 3] > AI_CONFIG.cutout.trimAlpha) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
   }
   if (x1 < 0) return null;                                // 내용이 없음
   const out = document.createElement('canvas');
@@ -77,14 +79,14 @@ export function trim(canvas) {
 export function drawBackground(ctx, kind, w, h, drawFrame, video) {
   if (kind === 'blur') {
     // [Canvas] ctx.filter: CSS 필터 문법. 원본을 흐리게 그려 배경으로
-    ctx.save(); ctx.filter = 'blur(14px)'; drawFrame(ctx, video); ctx.restore();
+    ctx.save(); ctx.filter = `blur(${AI_CONFIG.background.blurPx}px)`; drawFrame(ctx, video); ctx.restore();
   } else if (kind === 'pastel') {
     const g = ctx.createLinearGradient(0, 0, w, h);       // [Canvas] 대각선 그라데이션
-    g.addColorStop(0, '#ffd6e7'); g.addColorStop(0.5, '#e5dbff'); g.addColorStop(1, '#c5f6fa');
+    const [c0, c1, c2] = AI_CONFIG.background.pastel; g.addColorStop(0, c0); g.addColorStop(0.5, c1); g.addColorStop(1, c2);
     ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
   } else if (kind === 'studio') {
     const g = ctx.createRadialGradient(w / 2, h * 0.45, h * 0.1, w / 2, h / 2, w * 0.75); // [Canvas] 원형 그라데이션 (사진관 조명 느낌)
-    g.addColorStop(0, '#f1f3f5'); g.addColorStop(1, '#adb5bd');
+    const [c0, c1] = AI_CONFIG.background.studio; g.addColorStop(0, c0); g.addColorStop(1, c1);
     ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
   } else {
     drawFrame(ctx, video);                                // 원본: 카메라 화면 그대로

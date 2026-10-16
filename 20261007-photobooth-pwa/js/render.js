@@ -16,8 +16,9 @@ import { drawOverlays } from './overlays.js';
 import { needSeg } from './models.js';
 import { updateSelBox } from './transform-ui.js';
 import { setFps, setNotice } from './status.js';
+import { shouldDisableEffects } from './ai/guard.js';
 
-let lastTs = 0, frames = 0, slowSeconds = 0;
+let lastTs = 0, frames = 0;
 const ema = (old, v) => (old ? old * 0.9 + v * 0.1 : v);  // 이동 평균: ms 값이 프레임마다 튀지 않게
 
 let lastError = '';
@@ -65,14 +66,12 @@ function drawScene() {
 }
 
 // 1초마다 fps 표시: 그 1초 동안 실제로 그린 프레임 수. 영상이 멈춰 못 그리면 0으로 보임 (예전에는 마지막 값이 그대로 남아 멈춘 걸 알기 어려웠음)
-//   효과를 켰는데 4초 연속 2fps 미만이면 폰이 감당하지 못하는 것이라 효과를 끄고 안내 (화면이 사실상 멈춘 채로 두지 않으려고)
+//   효과를 켠 채 너무 느린 상태가 이어지면(기준은 ai/config.js의 guard) 효과를 끄고 안내 (판단은 ai/guard.js)
 setInterval(() => {
   const fps = frames; frames = 0;
   setFps(fps);
   const effectsOn = options.bg !== 'none' || options.sticker !== 'none';
-  slowSeconds = app.camOn && !document.hidden && effectsOn && fps > 0 && fps < 2 ? slowSeconds + 1 : 0;
-  if (slowSeconds >= 4) {
-    slowSeconds = 0;
+  if (shouldDisableEffects(fps, app.camOn && !document.hidden && effectsOn)) {
     options.bg = 'none'; options.sticker = 'none';
     document.querySelectorAll('.row[data-group="bg"] button, .row[data-group="sticker"] button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === 'none')));
     setNotice('처리가 너무 느려 효과를 껐습니다. "처리"를 "CPU만"으로 바꿔 보세요.', 8000);

@@ -3,14 +3,12 @@
 // MediaPipe Tasks Vision = Google의 브라우저용 비전 AI 라이브러리.
 // 모델이 하는 일은 "이미지 → 숫자"(사람일 확률 마스크, 얼굴 점 좌표)뿐이고, 그림은 Canvas로 직접 그립니다.
 
-// 라이브러리 본체(JS)와 실행 엔진(WebAssembly) 위치. 버전을 고정해야 캐시와 동작이 안정적
+import { AI_CONFIG } from './config.js';
+
+// 라이브러리 본체(JS)와 실행 엔진(WebAssembly) 위치. 버전을 고정해야 캐시와 동작이 안정적 (값은 config.js)
 //   주의: 버전은 실제로 있는지 확인 (0.10.22로 적었다가 404가 났던 이슈, DEVLOG 이슈 1)
-const VISION = 'https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@1.1.0';
-// Google이 배포하는 학습된 모델 파일
-//   셀피 분할: 픽셀마다 "사람일 확률" (입력 256×256)
-const SEG_MODEL = 'https://storage.googleapis.com/mediapipe-models/image_segmenter/selfie_segmenter/float16/latest/selfie_segmenter.tflite';
-//   얼굴 랜드마크: 얼굴마다 점 478개 (얼굴 찾기 + 점 찍기 두 모델이 묶인 .task 파일)
-const FACE_MODEL = 'https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task';
+const VISION = `https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@${AI_CONFIG.mediapipe.version}`;
+// 학습된 모델 파일 주소(AI_CONFIG.models)와 numFaces는 모델을 만드는 시점에 읽음 (실험실에서 바꿔 볼 수 있게)
 
 let lib, fileset;
 async function vision() {
@@ -44,7 +42,7 @@ async function create(Task, options, prefer) {
 export async function loadSegmenter(prefer = 'auto', mode = 'VIDEO') {
   const { ImageSegmenter } = await vision();
   return create(ImageSegmenter, {
-    baseOptions: { modelAssetPath: SEG_MODEL },
+    baseOptions: { modelAssetPath: AI_CONFIG.models.segmenter },
     runningMode: mode,
     outputConfidenceMasks: true,    // 픽셀마다 0~1 확률 (부드러운 경계에 필요)
     outputCategoryMask: false,      // 0/1로 딱 잘린 마스크는 안 씀 (경계가 계단처럼 보임)
@@ -55,8 +53,8 @@ export async function loadSegmenter(prefer = 'auto', mode = 'VIDEO') {
 export async function loadFace(prefer = 'auto') {
   const { FaceLandmarker } = await vision();
   return create(FaceLandmarker, {
-    baseOptions: { modelAssetPath: FACE_MODEL },
+    baseOptions: { modelAssetPath: AI_CONFIG.models.face },
     runningMode: 'VIDEO',
-    numFaces: 4,                    // 최대 몇 명까지 찾을지. 늘릴수록 느려짐
+    numFaces: AI_CONFIG.face.numFaces, // 최대 몇 명까지 찾을지 (config.js). 늘릴수록 느려짐
   }, prefer);
 }
