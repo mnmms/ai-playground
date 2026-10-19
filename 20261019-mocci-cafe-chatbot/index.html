@@ -1,0 +1,461 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>모찌 카페 챗봇</title>
+<style>
+  :root {
+    --bg: #fbf6ef; --card: #ffffff; --ink: #3b2f2f; --muted: #8a7a6d; --line: #eadfce;
+    --user: #e8d5bd; --bot: #f3ece2; --accent: #b5835a; --rec: #d0453a;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1f1a17; --card: #2a2420; --ink: #f1e7da; --muted: #a39283; --line: #3d342d;
+      --user: #5a4636; --bot: #38302a; --accent: #d9a273; --rec: #ef6a5e;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; display: flex; justify-content: center;
+    background: var(--bg); color: var(--ink);
+    font-family: "Pretendard", "Malgun Gothic", system-ui, sans-serif;
+  }
+  .app {
+    width: 100%; max-width: 640px; height: 100vh; display: flex; flex-direction: column;
+    background: var(--card);
+  }
+  header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 16px; border-bottom: 1px solid var(--bg); }
+  header h1 { margin: 0; font-size: 18px; }
+  header p { margin: 4px 0 0; font-size: 13px; color: var(--muted); }
+  #debug-toggle { padding: 6px 10px; font-size: 12px; color: var(--muted); background: transparent; border: 1px solid var(--line); border-radius: 8px; }
+  #debug-toggle[aria-pressed="true"] { color: var(--accent); border-color: var(--accent); }
+  #chat { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 10px; }
+  .msg {
+    max-width: 85%; padding: 10px 14px; border-radius: 16px;
+    line-height: 1.55; white-space: pre-wrap; word-break: break-word;
+  }
+  .msg strong { font-weight: 700; }
+  .msg.user { align-self: flex-end; background: var(--user); border-bottom-right-radius: 4px; }
+  .msg.bot { align-self: flex-start; background: var(--bot); border-bottom-left-radius: 4px; }
+
+  /* 답변 아래에 붙는 요소들 */
+  .tag { align-self: flex-start; margin: -4px 0 0 6px; font-size: 11px; color: var(--muted); }
+  .order { align-self: flex-start; width: min(85%, 340px); padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; font-size: 14px; }
+  .order .row { display: flex; justify-content: space-between; gap: 12px; padding: 2px 0; }
+  .order .total { margin-top: 6px; padding-top: 8px; border-top: 1px solid var(--line); font-weight: 700; }
+  .order .unknown { margin: 6px 0 0; font-size: 12px; color: var(--muted); }
+  .order .actions { display: flex; gap: 8px; margin-top: 10px; }
+  .order button { flex: 1; padding: 8px 0; font-size: 13px; border-radius: 10px; }
+  .order .ghost { background: transparent; color: var(--muted); border: 1px solid var(--line); }
+  .debug { display: none; align-self: flex-start; max-width: 100%; margin: 0; padding: 8px 10px; font: 12px/1.5 Consolas, "D2Coding", monospace; color: var(--muted); background: var(--bg); border-radius: 10px; white-space: pre-wrap; }
+  body.show-debug .debug { display: block; }
+  audio { align-self: flex-start; width: min(85%, 300px); height: 36px; }
+
+  #chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 16px 8px; }
+  #chips:empty { display: none; }
+  .chip { padding: 6px 12px; font-size: 13px; color: var(--ink); background: var(--card); border: 1px solid var(--line); border-radius: 999px; }
+  .chip:hover:not(:disabled) { border-color: var(--accent); }
+  #caption { margin: 0 16px 8px; padding: 10px 14px; border: 1px dashed var(--accent); border-radius: 12px; background: var(--bg); line-height: 1.5; word-break: break-word; }
+  #caption:empty::before { content: "말씀해 보세요…"; color: var(--muted); }
+  #status { margin: 0 16px 6px; font-size: 12px; color: var(--muted); }
+  #status:empty { display: none; }
+  [hidden] { display: none !important; }
+
+  form { display: flex; gap: 8px; padding: 12px 16px; border-top: 1px solid var(--bg); }
+  input {
+    flex: 1; min-width: 0; padding: 12px 14px; font-size: 16px; color: var(--ink);
+    background: var(--bg); border: 1px solid transparent; border-radius: 12px; outline: none;
+  }
+  input:focus { border-color: var(--accent); }
+  button {
+    padding: 0 18px; font-size: 15px; border: 0; border-radius: 12px;
+    background: var(--accent); color: #fff; cursor: pointer;
+  }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  #mic { width: 48px; padding: 0; font-size: 18px; background: var(--bg); color: var(--ink); }
+  #mic.rec { background: var(--rec); color: #fff; }
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div>
+      <h1>☕ 모찌 카페 챗봇</h1>
+      <p>메뉴, 영업시간, 이용 안내를 물어보세요. 말로 해도 돼요.</p>
+    </div>
+    <button id="debug-toggle" type="button" aria-pressed="false">🛠 디버그</button>
+  </header>
+  <div id="chat"></div>
+  <div id="chips" role="group" aria-label="추천 질문"></div>
+  <p id="caption" aria-label="실시간 음성 인식" hidden></p>
+  <p id="status" role="status"></p>
+  <form id="form">
+    <input id="input" type="text" placeholder="궁금한 걸 입력하세요" autocomplete="off">
+    <button id="mic" type="button" aria-label="음성으로 말하기" title="음성으로 말하기">🎤</button>
+    <button id="send" type="submit">보내기</button>
+  </form>
+</div>
+
+<script>
+const chat = document.getElementById("chat");
+const form = document.getElementById("form");
+const input = document.getElementById("input");
+const send = document.getElementById("send");
+const mic = document.getElementById("mic");
+const chips = document.getElementById("chips");
+const caption = document.getElementById("caption");
+const statusEl = document.getElementById("status");
+const debugToggle = document.getElementById("debug-toggle");
+
+const INTENT_LABELS = {
+  greeting: "인사", menu_info: "메뉴 조회", recommend: "메뉴 추천", order_calc: "주문 금액 계산",
+  store_info: "매장 안내", staff_needed: "직원 호출", offtopic: "카페 외 질문",
+};
+const STARTERS = ["오늘 몇 시까지 영업해?", "카페인 없는 음료 있어?", "5천 원 이하 메뉴 추천해 줘", "아메리카노 두 잔이랑 딸기라떼 한 잔이면 얼마야?"];
+
+let busy = false;       // 답변을 기다리는 중
+let recorder = null;    // 녹음 중이면 MediaRecorder
+let stream = null;
+let recognition = null; // 실시간 자막용 음성 인식
+let listening = false;
+let finalText = "";
+let liveText = "";
+const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+// ---------- 화면 헬퍼 ----------
+function addMessage(role, text) {
+  const el = document.createElement("div");
+  el.className = "msg " + role;
+  el.textContent = text;
+  chat.appendChild(el);
+  chat.scrollTop = chat.scrollHeight;
+  return el;
+}
+
+function addNode(node) {
+  chat.appendChild(node);
+  chat.scrollTop = chat.scrollHeight;
+  return node;
+}
+
+// **굵게** 표시를 <strong>으로 바꾼다. 먼저 HTML을 이스케이프해서 안전하게 처리한다.
+function renderBold(text) {
+  const escaped = text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  return escaped.replace(/\*\*(.+?)\*\*/gs, "<strong>$1</strong>");
+}
+
+function updateControls() {
+  const recording = recorder !== null;
+  send.disabled = busy || recording;
+  mic.disabled = busy;
+  chips.querySelectorAll("button").forEach((chip) => { chip.disabled = busy || recording; });
+}
+
+function setBusy(value) { busy = value; updateControls(); }
+
+function renderChips(list) {
+  chips.replaceChildren(...list.map((text) => {
+    const chip = document.createElement("button");
+    chip.type = "button";
+    chip.className = "chip";
+    chip.textContent = text;
+    chip.onclick = () => sendText(text);
+    return chip;
+  }));
+  updateControls();
+}
+
+// 주문 금액 카드: 값은 서버 코드가 계산한 것이고, 확정 전에 손님이 한 번 더 확인한다.
+function addOrderCard(order) {
+  const card = document.createElement("div");
+  card.className = "order";
+  const addRow = (label, value, cls = "") => {
+    const row = document.createElement("div");
+    row.className = ("row " + cls).trim();
+    const left = document.createElement("span"); left.textContent = label;
+    const right = document.createElement("span"); right.textContent = value;
+    row.append(left, right);
+    card.append(row);
+  };
+  order.lines.forEach((l) => addRow(`${l.name} × ${l.quantity}`, `${l.subtotal.toLocaleString("ko-KR")}원`));
+  if (order.lines.length) addRow("합계", `${order.total.toLocaleString("ko-KR")}원`, "total");
+  if (order.unknown.length) {
+    const note = document.createElement("p");
+    note.className = "unknown";
+    note.textContent = "메뉴에서 찾지 못함: " + order.unknown.join(", ");
+    card.append(note);
+  }
+  if (order.lines.length && order.confirm) {   // 가격만 물었을 때는 금액 내역만 보여준다
+    const actions = document.createElement("div");
+    actions.className = "actions";
+    const ok = document.createElement("button");
+    ok.type = "button"; ok.textContent = "이대로 맞아요";
+    const no = document.createElement("button");
+    no.type = "button"; no.className = "ghost"; no.textContent = "아니에요";
+    // 확인하면 서버가 주문 내용을 슬랙(MCP)으로 직원에게 전달한다. 결과는 서버가 알려준 대로만 보여준다.
+    ok.onclick = async () => {
+      ok.disabled = no.disabled = true;
+      statusEl.textContent = "주문 내용을 직원에게 전달하는 중…";
+      try {
+        const res = await fetch("/cafe/order", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ items: order.lines.map((l) => ({ name: l.name, quantity: l.quantity })) }),
+        });
+        if (!res.ok) throw new Error("주문 전달 실패: " + res.status);
+        addMessage("bot", (await res.json()).text);
+      } catch (err) {
+        console.error(err);
+        addMessage("bot", "주문 전달에 실패했어요. 카운터에서 직접 말하세요🙏");
+      } finally {
+        statusEl.textContent = "";
+      }
+    };
+    no.onclick = () => { ok.disabled = no.disabled = true; addMessage("bot", "알겠어요. 다시 말해 주세요🙏"); };
+    actions.append(ok, no);
+    card.append(actions);
+  }
+  addNode(card);
+}
+
+function addDebug(info) {
+  const ms = info.ms || {};
+  const names = { stt: "STT", classify: "분류", tool: "도구", answer: "답변" };
+  const timing = Object.keys(names).filter((k) => k in ms).map((k) => `${names[k]} ${ms[k]}ms`).join(" · ");
+  const lines = [
+    `intent: ${info.intent} (${info.route_source})`,
+    `tool: ${info.tool || "-"}${info.guard ? " · 안전장치: " + info.guard : ""}`,
+    `filters: ${JSON.stringify(info.filters)}`,
+  ];
+  if (info.order_items && info.order_items.length) lines.push(`order_items: ${JSON.stringify(info.order_items)}`);
+  lines.push(`time: ${timing}`);
+  lines.push(`model: ${info.model}${info.tight_retry ? " · 짧게 재시도" : ""}`);
+  const el = document.createElement("pre");
+  el.className = "debug";
+  el.textContent = lines.join("\n");
+  addNode(el);
+}
+
+debugToggle.onclick = () => {
+  const on = document.body.classList.toggle("show-debug");
+  debugToggle.setAttribute("aria-pressed", String(on));
+  chat.scrollTop = chat.scrollHeight;
+};
+
+// ---------- 요청과 SSE 수신 ----------
+async function ask(makeRequest, userEl) {
+  setBusy(true);
+  chips.replaceChildren();
+  statusEl.textContent = "답변 준비 중…";
+  try {
+    const res = await makeRequest();
+    if (!res.ok) {
+      const body = await res.json().catch(() => null);
+      throw new Error(body && typeof body.detail === "string" ? body.detail : "서버 오류: " + res.status);
+    }
+    await readStream(res, userEl);
+    if (statusEl.textContent === "답변 준비 중…") statusEl.textContent = "";   // 음성 오류 안내는 지우지 않는다
+  } catch (err) {
+    statusEl.textContent = err.message || "앗, 문제가 생겼어요. 잠시 후 다시 시도해 주세요.";
+    renderChips(STARTERS);
+    console.error(err);
+  } finally {
+    setBusy(false);
+    input.focus();
+  }
+}
+
+// [Web API: fetch + ReadableStream] SSE를 EventSource 대신 직접 읽는다. EventSource는 GET만 되는데 우리는 POST로 보내기 때문이다.
+// 네트워크 조각은 이벤트 경계(빈 줄)에서 잘릴 수 있어서 buffer에 모아 "\n\n"로 나눈다.
+async function readStream(res, userEl) {
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  const audioChunks = [];
+  let buffer = "";                 // 이벤트 중간에서 잘린 조각을 모아 두는 곳
+  let gotAnswer = false;
+
+  const handle = (event) => {
+    if (event.type === "stt") {
+      userEl.textContent = event.text;               // 서버가 인식한 문장으로 교체
+    } else if (event.type === "answer") {
+      gotAnswer = true;
+      const bot = addMessage("bot", "");
+      bot.innerHTML = renderBold(event.text);
+      if (event.order) addOrderCard(event.order);
+      if (INTENT_LABELS[event.intent]) {
+        const tag = document.createElement("div");
+        tag.className = "tag";
+        tag.textContent = "분류 · " + INTENT_LABELS[event.intent];
+        addNode(tag);
+      }
+      renderChips(event.suggestions || []);
+    } else if (event.type === "debug") {
+      addDebug(event);
+    } else if (event.type === "audio") {
+      audioChunks.push(Uint8Array.from(atob(event.data), (c) => c.charCodeAt(0)));
+    } else if (event.type === "error") {
+      statusEl.textContent = event.message;          // 글자 답변은 이미 보였으므로 안내만
+    }
+  };
+
+  while (true) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const parts = buffer.split("\n\n");
+    buffer = parts.pop();          // 마지막 조각은 아직 덜 온 이벤트일 수 있다.
+    for (const part of parts) {
+      if (part.startsWith("data: ")) handle(JSON.parse(part.slice(6)));
+    }
+  }
+  if (!gotAnswer) throw new Error("답변을 받지 못했어요. 다시 시도해 주세요.");
+
+  if (audioChunks.length) {
+    const player = document.createElement("audio");
+    player.controls = true;
+    player.src = URL.createObjectURL(new Blob(audioChunks, { type: "audio/mpeg" }));
+    addNode(player);
+    player.play().catch(() => { statusEl.textContent = "음성의 재생 버튼을 눌러 주세요."; });
+  }
+}
+
+function sendText(text) {
+  const userEl = addMessage("user", text);
+  return ask(() => fetch("/cafe/chat", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ message: text }),
+  }), userEl);
+}
+
+function sendVoice(blob, filename) {
+  // 실시간 자막이 있으면 먼저 보여주고, 서버 인식 결과가 오면 그 문장으로 바꾼다.
+  const userEl = addMessage("user", liveText || "🎤 음성 메시지");
+  hideCaption();
+  const data = new FormData();
+  data.append("file", blob, filename);
+  return ask(() => fetch("/cafe/voice", { method: "POST", body: data }), userEl);
+}
+
+form.addEventListener("submit", (e) => {
+  e.preventDefault();
+  const message = input.value.trim();
+  if (!message || busy || recorder) return;   // 빈 입력은 요청 자체를 보내지 않는다.
+  input.value = "";
+  sendText(message);
+});
+
+// ---------- 음성 입력 + 실시간 자막 ----------
+// [Web API: SpeechRecognition] 말하는 동안 브라우저 음성 인식으로 글자를 바로 보여준다. (자막 전용)
+// Chrome·Edge에서 동작하고, 인식은 브라우저 제공 서비스를 거친다(완전한 로컬 처리 아님).
+// 서버로 보내는 것은 MediaRecorder로 녹음한 파일이고, 최종 인식은 서버 STT가 한다.
+function showCaption(text) { caption.textContent = text; caption.hidden = false; }
+function hideCaption() { caption.textContent = ""; caption.hidden = true; }
+
+function startCaption() {
+  finalText = "";
+  liveText = "";
+  showCaption("");
+  if (!SpeechRecognition) return;                // 지원하지 않는 브라우저는 자막 없이 녹음만 한다.
+  recognition = new SpeechRecognition();
+  recognition.lang = "ko-KR";
+  recognition.continuous = true;
+  recognition.interimResults = true;             // 말하는 도중의 중간 결과까지 받는다.
+  recognition.onresult = (event) => {
+    let interim = "";
+    for (let i = event.resultIndex; i < event.results.length; i++) {
+      const result = event.results[i];
+      if (result.isFinal) finalText += result[0].transcript + " ";
+      else interim += result[0].transcript;
+    }
+    liveText = (finalText + interim).trim();
+    showCaption(liveText);
+  };
+  recognition.onerror = (event) => {
+    if (["not-allowed", "service-not-allowed", "language-not-supported"].includes(event.error)) listening = false;
+  };
+  recognition.onend = () => {                    // 잠깐 조용하면 스스로 끝나므로 녹음 중이면 다시 시작
+    if (!listening) return;
+    try { recognition.start(); } catch { listening = false; }
+  };
+  listening = true;
+  try { recognition.start(); } catch { listening = false; }
+}
+
+function stopCaption() {
+  listening = false;
+  if (recognition) {
+    recognition.onend = null;
+    try { recognition.stop(); } catch {}
+  }
+}
+
+function releaseMic() {
+  if (stream) stream.getTracks().forEach((track) => track.stop());
+  stream = null;
+}
+
+function setRecordingUi(on) {
+  mic.classList.toggle("rec", on);
+  mic.textContent = on ? "⏹" : "🎤";
+  mic.title = on ? "녹음 끝내고 보내기" : "음성으로 말하기";
+  statusEl.textContent = on ? "녹음 중… 말이 끝나면 ⏹를 누르세요." : "";
+  updateControls();
+}
+
+// [Web API: getUserMedia + MediaRecorder] 마이크 권한을 받고 소리를 파일(webm/mp4)로 녹음한다. 서버 STT에 보낼 파일이다.
+async function startRecording() {
+  if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
+    statusEl.textContent = "이 브라우저는 마이크 녹음을 지원하지 않아요.";
+    return;
+  }
+  const mimeType = ["audio/webm", "audio/mp4"].find((t) => MediaRecorder.isTypeSupported(t));
+  if (!mimeType) { statusEl.textContent = "지원되는 녹음 형식이 없어요."; return; }
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  } catch (err) {
+    statusEl.textContent = err.name === "NotAllowedError"
+      ? "마이크 권한이 필요해요. 브라우저에서 허용한 뒤 다시 시도하세요." : "마이크를 사용할 수 없어요: " + err.message;
+    return;
+  }
+  const chunks = [];
+  recorder = new MediaRecorder(stream, { mimeType });
+  recorder.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+  recorder.onstop = () => {
+    const type = recorder.mimeType || mimeType;
+    recorder = null;
+    releaseMic();
+    setRecordingUi(false);
+    const blob = new Blob(chunks, { type });
+    if (!blob.size) { hideCaption(); statusEl.textContent = "녹음된 음성이 없어요. 다시 녹음하세요."; return; }
+    sendVoice(blob, type.includes("mp4") ? "record.m4a" : "record.webm");
+  };
+  recorder.start();
+  startCaption();
+  setRecordingUi(true);
+}
+
+mic.onclick = () => {
+  if (busy) return;
+  if (recorder) {
+    stopCaption();
+    recorder.stop();                 // onstop에서 서버로 전송한다.
+  } else {
+    startRecording();
+  }
+};
+
+// 화면을 떠날 때 마이크를 정리한다.
+window.addEventListener("pagehide", () => {
+  stopCaption();
+  if (recorder) { recorder.onstop = null; recorder = null; }
+  releaseMic();
+});
+
+// 첫 인사는 서버 호출 없이 화면에서 바로 보여준다.
+addMessage("bot", "어서 오세요. 모찌 카페입니다. 궁금한 게 있으면 물어보세요.");
+renderChips(STARTERS);
+</script>
+</body>
+</html>

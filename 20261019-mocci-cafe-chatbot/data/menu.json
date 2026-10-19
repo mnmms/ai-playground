@@ -1,0 +1,61 @@
+{
+  "currency": "KRW",
+  "price_note": "모든 가격은 한 잔 기준이며 부가세가 포함되어 있습니다. HOT과 ICE의 가격은 동일합니다.",
+  "menus": [
+    {
+      "name": "아메리카노",
+      "price": 3500,
+      "temperatures": [
+        "HOT",
+        "ICE"
+      ],
+      "description": "에스프레소에 물을 더한 커피입니다.",
+      "is_signature": true,
+      "is_new": false,
+      "contains_caffeine": true,
+      "contains_coffee_shot": true,
+      "ingredients_note": "에스프레소, 물",
+      "recommendation": "커피를 원하면 안내합니다."
+    },
+    {
+      "name": "말차라떼",
+      "price": 5000,
+      "temperatures": [
+        "HOT",
+        "ICE"
+      ],
+      "description": "말차와 우유가 어우러진 라떼입니다.",
+      "is_signature": true,
+      "is_new": false,
+      "contains_caffeine": true,
+      "contains_coffee_shot": false,
+      "ingredients_note": "말차와 우유가 포함되어 있습니다. 커피 샷이 기본으로 들어가지 않지만 말차에서 유래한 카페인이 포함되어 있습니다.",
+      "recommendation": "말차 맛을 원하면 안내합니다."
+    },
+    {
+      "name": "딸기라떼",
+      "price": 5500,
+      "temperatures": [
+        "ICE"
+      ],
+      "description": "딸기 베이스와 우유를 넣은 달콤한 신메뉴입니다.",
+      "is_signature": false,
+      "is_new": true,
+      "contains_caffeine": null,
+      "contains_coffee_shot": false,
+      "ingredients_note": "우유와 딸기 원료가 포함되어 있습니다. 커피 샷이 기본으로 들어가지 않습니다. 카페인 포함 여부는 별도로 등록되어 있지 않습니다.",
+      "recommendation": "달콤한 과일 음료나 신메뉴를 원하면 안내합니다."
+    }
+  ],
+  "notes": [
+    "아메리카노와 말차라떼의 정확한 카페인 함량은 등록되어 있지 않습니다.",
+    "contains_caffeine의 null은 카페인 포함 여부가 등록되어 있지 않다는 뜻입니다.",
+    "디카페인, 샷 추가, 우유 변경, 당도 조절, 사이즈 변경의 가능 여부와 추가 요금은 매장 확인이 필요합니다.",
+    "디저트 메뉴와 가격은 등록되어 있지 않습니다.",
+    "말차라떼와 딸기라떼에는 우유가 포함되어 있습니다.",
+    "딸기라떼에는 딸기 원료가 포함되어 있습니다.",
+    "전체 원재료 목록과 교차 접촉 여부는 등록되어 있지 않습니다.",
+    "알레르기가 있는 고객에게 특정 음료가 안전하다고 단정하지 말고, 주문 전에 매장에 원재료를 확인하도록 안내합니다.",
+    "실시간 메뉴 품절 여부는 확인할 수 없습니다. 방문 시 매장 직원에게 확인해야 합니다."
+  ]
+}
