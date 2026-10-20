@@ -8,12 +8,13 @@ import unittest
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import httpx
-from openai import BadRequestError, OpenAIError
+from openai import APIConnectionError, APITimeoutError, BadRequestError, NotFoundError, OpenAIError
 
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 ROOT = Path(__file__).resolve().parents[1]
+SESSION = "session-0001"   # 화면이 만드는 대화 식별자 모양 (영문·숫자·- 8~64자)
 
 
 def completion(data):
@@ -185,8 +186,9 @@ class CafeTests(unittest.TestCase):
     def types(self, events):
         return [e["type"] for e in events]
 
-    def chat(self, message):
-        return self.parse_events(self.http.post("/cafe/chat", json={"message": message}))
+    def chat(self, message, session=SESSION):
+        # 화면처럼 대화 식별자(session_id)를 같이 보낸다. 식별자가 없으면 서버는 대화 기록을 쓰지 않는다.
+        return self.parse_events(self.http.post("/cafe/chat", json={"message": message, "session_id": session}))
 
     # ----- 흐름 -----
     def test_free_form_question_classifies_then_answers_in_json_and_streams_audio(self):
@@ -438,7 +440,7 @@ class CafeTests(unittest.TestCase):
 
     # ----- 오류 처리 -----
     def test_context_overflow_retries_once_with_a_shorter_prompt(self):
-        self.cafe.chat_history[:] = [{"role": "user", "content": "이전 질문"}, {"role": "assistant", "content": "이전 답변"}]
+        self.cafe.sessions.add(SESSION, [{"role": "user", "content": "이전 질문"}, {"role": "assistant", "content": "이전 답변"}])
         self.llm.chat.completions.create.side_effect = [route("menu_info"), too_long(), answer("짧게 답해요")]
         events = self.chat("딸기라떼 알려줘")
         self.assertEqual(events[0]["text"], "짧게 답해요🙏")
@@ -451,18 +453,39 @@ class CafeTests(unittest.TestCase):
 
     def test_answer_format_failure_returns_502_without_tts_or_history(self):
         self.llm.chat.completions.create.side_effect = [route("menu_info"), completion("oops"), answer("  ")]
-        response = self.http.post("/cafe/chat", json={"message": "메뉴 알려줘"})
+        response = self.http.post("/cafe/chat", json={"message": "메뉴 알려줘", "session_id": SESSION})
         self.assertEqual(response.status_code, 502)
         self.openai.audio.speech.with_streaming_response.create.assert_not_called()
-        self.assertEqual(self.cafe.chat_history, [])
+        self.assertEqual(self.cafe.sessions.get(SESSION), [])
 
     def test_vllm_down_returns_503_without_leaking_error_or_history(self):
         self.llm.chat.completions.create.side_effect = OpenAIError("private connection detail")
-        response = self.http.post("/cafe/chat", json={"message": "안녕하세요"})
+        response = self.http.post("/cafe/chat", json={"message": "안녕하세요", "session_id": SESSION})
         self.assertEqual(response.status_code, 503)
         self.assertNotIn("private connection detail", response.text)
-        self.assertEqual(self.cafe.chat_history, [])
+        self.assertEqual(self.cafe.sessions.get(SESSION), [])
         self.openai.audio.speech.with_streaming_response.create.assert_not_called()
+
+    def test_vllm_error_messages_tell_connection_failure_from_a_rejecting_server(self):
+        request = httpx.Request("POST", "http://127.0.0.1:8001/v1/chat/completions")
+        cases = {
+            "connection": (APIConnectionError(request=request), ["연결하지 못했습니다", "VLLM_BASE_URL"], ["404", "제한 시간"]),
+            # 시간 초과(서버가 바쁨)는 연결 실패와 원인이 달라 주소를 의심하지 않도록 따로 안내한다
+            "timeout": (APITimeoutError(request=request), ["제한 시간", "VLLM_TIMEOUT"], ["연결하지 못했습니다", "VLLM_BASE_URL"]),
+            # 다른 프로그램이 같은 포트를 쓰면 연결은 되지만 404가 온다: "연결 실패"라고 하면 원인을 못 찾는다
+            "not_found": (NotFoundError("Not Found", response=httpx.Response(404, request=request), body=None),
+                          ["응답했지만", "404", "VLLM_BASE_URL", "VLLM_MODEL"], ["연결하지 못했습니다"]),
+        }
+        for name, (error, expected, unexpected) in cases.items():
+            with self.subTest(error=name):
+                self.llm.chat.completions.create.side_effect = error
+                response = self.http.post("/cafe/chat", json={"message": "안녕하세요"})
+                self.assertEqual(response.status_code, 503)
+                for text in expected:
+                    self.assertIn(text, response.json()["detail"])
+                for text in unexpected:
+                    self.assertNotIn(text, response.json()["detail"])
+                self.assertNotIn("127.0.0.1", response.text)  # 서버 주소는 화면에 보내지 않는다
 
     def test_menu_file_failure_does_not_guess_or_start_tts(self):
         for error in [OSError("private path"), ValueError("invalid JSON")]:
@@ -565,6 +588,62 @@ class CafeTests(unittest.TestCase):
         self.assertEqual(response.status_code, 400)
         self.llm.chat.completions.create.assert_not_called()
 
+    # ----- 공개 운영 보호 -----
+    def test_chat_is_rate_limited_per_client_with_retry_after(self):
+        limit = int(__import__("os").getenv("RATE_CHAT_PER_MIN", "20"))
+        self.llm.chat.completions.create.side_effect = [route("greeting")] * (limit + 1)
+        statuses = [self.http.post("/cafe/chat", json={"message": "안녕"}).status_code for _ in range(limit + 1)]
+        self.assertEqual(statuses[:limit], [200] * limit)
+        blocked = self.http.post("/cafe/chat", json={"message": "안녕"})
+        self.assertEqual(statuses[-1], 429)
+        self.assertEqual(blocked.status_code, 429)
+        self.assertIn("다시 시도", blocked.json()["detail"])
+        self.assertGreaterEqual(int(blocked.headers["retry-after"]), 1)
+
+    def test_order_endpoint_is_rate_limited_to_protect_the_slack_channel(self):
+        send = AsyncMock()
+        item = [{"name": "아메리카노", "quantity": 1}]
+        with patch.object(self.cafe, "send_order_mcp", send):
+            statuses = [self.post_order(item).status_code for _ in range(7)]
+        self.assertEqual(statuses, [200] * 5 + [429, 429])
+        self.assertEqual(send.await_count, 5)   # 막힌 요청은 슬랙까지 가지 않는다
+
+    def test_blocked_requests_never_reach_openai_or_vllm(self):
+        allowed = int(__import__("os").getenv("RATE_VOICE_PER_MIN", "8"))
+        self.llm.chat.completions.create.side_effect = [route("greeting")] * allowed
+        for _ in range(allowed):
+            self.http.post("/cafe/voice", files={"file": ("v.webm", b"x", "audio/webm")})
+        self.openai.audio.transcriptions.create.reset_mock()
+        self.llm.chat.completions.create.reset_mock()
+        response = self.http.post("/cafe/voice", files={"file": ("v.webm", b"x", "audio/webm")})
+        self.assertEqual(response.status_code, 429)
+        self.openai.audio.transcriptions.create.assert_not_called()   # 음성 인식 요금이 나가지 않는다
+        self.llm.chat.completions.create.assert_not_called()
+
+    def test_voice_rejects_non_audio_and_oversized_files_before_calling_stt(self):
+        wrong_type = self.http.post("/cafe/voice", files={"file": ("a.txt", b"hello", "text/plain")})
+        too_big = self.http.post("/cafe/voice", files={
+            "file": ("v.webm", b"0" * (self.cafe.MAX_AUDIO_BYTES + 1), "audio/webm")})
+        self.assertEqual((wrong_type.status_code, too_big.status_code), (415, 413))
+        self.openai.audio.transcriptions.create.assert_not_called()
+
+    def test_voice_uses_the_same_per_visitor_history(self):
+        self.openai.audio.transcriptions.create.return_value = SimpleNamespace(text="아메리카노 설명해 줘")
+        self.llm.chat.completions.create.side_effect = [route("menu_info"), answer("커피예요")]
+        self.parse_events(self.http.post("/cafe/voice", data={"session_id": SESSION},
+                                         files={"file": ("v.webm", b"x", "audio/webm")}))
+        self.assertEqual(len(self.cafe.sessions.get(SESSION)), 2)
+
+    def test_overlong_messages_are_rejected(self):
+        response = self.http.post("/cafe/chat", json={"message": "가" * (self.cafe.MAX_MESSAGE_CHARS + 1)})
+        self.assertEqual(response.status_code, 422)
+        self.llm.chat.completions.create.assert_not_called()
+
+    def test_sse_response_asks_proxies_not_to_buffer(self):
+        response = self.http.post("/cafe/chat", json={"message": "안녕하세요"})
+        self.assertEqual(response.headers["x-accel-buffering"], "no")
+        self.assertEqual(response.headers["cache-control"], "no-cache")
+
     # ----- 대화 기록 -----
     def test_history_is_kept_only_after_success_and_sent_to_next_request(self):
         self.llm.chat.completions.create.side_effect = [
@@ -579,15 +658,168 @@ class CafeTests(unittest.TestCase):
         calls = self.llm_calls()
         self.assertEqual(calls[2]["messages"][1:], expected)
         self.assertEqual(calls[3]["messages"][1:], expected)
-        self.assertEqual(self.cafe.chat_history, expected + [{"role": "assistant", "content": "3,500원이에요🙏"}])
+        self.assertEqual(self.cafe.sessions.get(SESSION), expected + [{"role": "assistant", "content": "3,500원이에요🙏"}])
+
+    def test_each_visitor_has_a_separate_history(self):
+        # 공개하면 여러 손님이 쓰므로, A 손님의 말이 B 손님의 LLM 입력에 들어가면 안 된다.
+        self.llm.chat.completions.create.side_effect = [
+            route("menu_info"), answer("A에게 하는 답"), route("menu_info"), answer("B에게 하는 답")]
+        self.chat("A의 비밀 질문 아메리카노", session="visitor-aaaa")
+        self.chat("B의 질문 딸기라떼", session="visitor-bbbb")
+        calls = self.llm_calls()
+        for call in calls[2:]:
+            self.assertNotIn("A의 비밀 질문", json.dumps(call["messages"], ensure_ascii=False))
+        self.assertEqual([m["content"] for m in self.cafe.sessions.get("visitor-bbbb")][0], "B의 질문 딸기라떼")
+        self.assertEqual(len(self.cafe.sessions.get("visitor-aaaa")), 2)
+
+    def test_requests_without_a_valid_session_id_are_stateless(self):
+        self.llm.chat.completions.create.side_effect = [route("menu_info"), answer("답1"), route("menu_info"), answer("답2")]
+        self.http.post("/cafe/chat", json={"message": "아메리카노 설명해 줘"})              # 식별자 없음
+        self.http.post("/cafe/chat", json={"message": "딸기라떼 설명해 줘", "session_id": "x"})  # 모양이 이상함
+        for call in self.llm_calls()[2:]:
+            self.assertEqual([m["role"] for m in call["messages"][1:]], ["user"])  # 이전 대화가 따라오지 않는다
 
     def test_history_sent_to_llm_is_limited_per_stage(self):
-        self.cafe.chat_history[:] = [{"role": "user" if i % 2 == 0 else "assistant", "content": str(i)} for i in range(30)]
+        self.cafe.sessions.add(SESSION, [{"role": "user" if i % 2 == 0 else "assistant", "content": str(i)} for i in range(30)])
         self.llm.chat.completions.create.side_effect = [route("menu_info"), answer("안내해요")]
         self.chat("메뉴 알려줘")
         router_call, answer_call = self.llm_calls()
         self.assertEqual(len(router_call["messages"]), 1 + self.cafe.ROUTER_HISTORY)
         self.assertEqual(len(answer_call["messages"]), 1 + self.cafe.ANSWER_HISTORY)
+
+
+class EmptyEnvTests(unittest.TestCase):
+    """.env.example을 그대로 복사해 값을 비워 둬도 기본값으로 시작해야 한다."""
+
+    def test_blank_settings_fall_back_to_defaults(self):
+        blanks = {"VLLM_BASE_URL": "", "VLLM_MODEL": "", "VLLM_TIMEOUT": "", "VLLM_API_KEY": "", "APP_ENV": "",
+                  "RATE_CHAT_PER_MIN": "", "RATE_VOICE_PER_MIN": "", "RATE_ORDER_PER_MIN": "",
+                  "RATE_PAID_PER_HOUR": "", "RATE_SLACK_PER_HOUR": ""}
+        client_spec = importlib.util.spec_from_file_location("client_under_test", ROOT / "client.py")
+        client_module = importlib.util.module_from_spec(client_spec)
+        with patch.dict("os.environ", {**blanks, "OPENAI_API_KEY": "test-key"}), \
+                patch("dotenv.load_dotenv", lambda *args, **kwargs: False):   # 실제 .env를 읽지 않는다
+            client_spec.loader.exec_module(client_module)
+            self.assertEqual(str(client_module.llm.base_url), "http://localhost:8001/v1/")
+            self.assertEqual(client_module.LLM_MODEL, "LGAI-EXAONE/EXAONE-4.0-1.2B")
+            self.assertEqual(client_module.llm.timeout, 30.0)
+            cafe_spec = importlib.util.spec_from_file_location("cafe_blank_env", ROOT / "routers" / "cafe.py")
+            cafe = importlib.util.module_from_spec(cafe_spec)
+            fake = SimpleNamespace(client=MagicMock(), llm=MagicMock(), LLM_MODEL="x")
+            with patch.dict(sys.modules, {"client": fake}), patch.object(sys, "path", [str(ROOT), *sys.path]):
+                cafe_spec.loader.exec_module(cafe)   # int("")로 시작이 실패하면 여기서 오류가 난다
+
+
+class GuardTests(unittest.TestCase):
+    def setUp(self):
+        with patch.object(sys, "path", [str(ROOT), *sys.path]):
+            import guard
+        self.guard = guard
+
+    def test_session_store_keeps_visitors_apart_and_ignores_bad_ids(self):
+        store = self.guard.SessionStore()
+        store.add("visitor-aaaa", [{"role": "user", "content": "a"}])
+        store.add("visitor-bbbb", [{"role": "user", "content": "b"}])
+        self.assertEqual(store.get("visitor-aaaa"), [{"role": "user", "content": "a"}])
+        for bad in [None, "", "short", "has space here", "x" * 65, "한글세션식별자입니다", 123]:
+            store.add(bad, [{"role": "user", "content": "hack"}])
+            self.assertEqual(store.get(bad), [])
+
+    def test_session_store_returns_copies_trims_and_evicts_oldest(self):
+        store = self.guard.SessionStore(max_sessions=2, max_messages=3)
+        store.add("visitor-0001", [{"role": "user", "content": str(i)} for i in range(5)])
+        history = store.get("visitor-0001")
+        self.assertEqual([m["content"] for m in history], ["2", "3", "4"])   # 최근 3개만
+        history.clear()                                                        # 복사본이라 원본은 안전
+        self.assertEqual(len(store.get("visitor-0001")), 3)
+        store.add("visitor-0002", [{"role": "user", "content": "x"}])
+        store.add("visitor-0003", [{"role": "user", "content": "y"}])          # 한도 초과: 가장 오래 안 쓴 것부터 삭제
+        self.assertEqual((store.get("visitor-0001"), len(store.get("visitor-0003"))), ([], 1))
+
+    def test_session_store_expires_idle_visitors(self):
+        store = self.guard.SessionStore(ttl_seconds=10)
+        store.add("visitor-0001", [{"role": "user", "content": "a"}])
+        real = self.guard.time.monotonic
+        with patch.object(self.guard.time, "monotonic", return_value=real() + 11):
+            self.assertEqual(store.get("visitor-0001"), [])
+
+    def test_rate_limiter_is_a_sliding_window_per_key(self):
+        limiter = self.guard.RateLimiter()
+        self.assertEqual([limiter.check("a", 2, 60) for _ in range(2)], [0, 0])
+        self.assertGreaterEqual(limiter.check("a", 2, 60), 1)       # 3번째는 막힘 (남은 초를 돌려줌)
+        self.assertEqual(limiter.check("b", 2, 60), 0)              # 다른 손님은 영향 없음
+        real = self.guard.time.monotonic
+        with patch.object(self.guard.time, "monotonic", return_value=real() + 61):
+            self.assertEqual(limiter.check("a", 2, 60), 0)          # 시간이 지나면 다시 허용
+
+    def test_global_cap_blocks_everyone_even_from_different_clients(self):
+        from fastapi import HTTPException
+        from starlette.requests import Request
+        limiter = self.guard.RateLimiter()
+        check = self.guard.make_limit(limiter, "chat", 100, 60, "paid", 3)
+
+        def request(ip):
+            return Request({"type": "http", "headers": [], "client": (ip, 1000)})
+
+        for n in range(3):
+            check(request(f"10.0.0.{n}"))
+        with self.assertRaises(HTTPException) as caught:
+            check(request("10.0.0.99"))
+        self.assertEqual(caught.exception.status_code, 429)
+        self.assertIn("사용량이 많아", caught.exception.detail)
+
+    def test_client_ip_trusts_the_cloudflare_header_only_from_the_local_tunnel(self):
+        from starlette.requests import Request
+
+        def request(host, header=None):
+            headers = [(b"cf-connecting-ip", header.encode())] if header else []
+            return Request({"type": "http", "headers": headers, "client": (host, 1000)})
+
+        self.assertEqual(self.guard.client_ip(request("127.0.0.1", "203.0.113.7")), "203.0.113.7")   # 터널 뒤: 진짜 손님 IP
+        self.assertEqual(self.guard.client_ip(request("8.8.8.8", "203.0.113.7")), "8.8.8.8")        # 바깥에서 직접: 헤더 위조 무시
+        self.assertEqual(self.guard.client_ip(request("127.0.0.1")), "127.0.0.1")
+
+
+class ProductionAppTests(unittest.TestCase):
+    """main.py를 운영 모드(APP_ENV=production)로 불러 공개 설정을 확인한다."""
+
+    def load_main(self, env):
+        fake_client = SimpleNamespace(client=MagicMock(), llm=MagicMock(), LLM_MODEL="test-model")
+        spec = importlib.util.spec_from_file_location("main_under_test", ROOT / "main.py")
+        main = importlib.util.module_from_spec(spec)
+        modules = {"client": fake_client}
+        for name in [n for n in sys.modules if n == "routers" or n.startswith("routers.")]:
+            modules[name] = None   # 이전 테스트가 만든 모듈을 가져오지 않고 새로 불러온다
+        with patch.dict(sys.modules, modules), patch.dict("os.environ", env), patch.object(sys, "path", [str(ROOT), *sys.path]):
+            for name in [n for n in modules if n != "client"]:
+                sys.modules.pop(name, None)
+            spec.loader.exec_module(main)
+        return main
+
+    def test_production_hides_api_docs_but_keeps_health_and_page(self):
+        main = self.load_main({"APP_ENV": "production"})
+        http = TestClient(main.app)
+        self.addCleanup(http.close)
+        for path in ["/docs", "/redoc", "/openapi.json"]:
+            self.assertEqual(http.get(path).status_code, 404, path)
+        self.assertEqual(http.get("/healthz").json(), {"ok": True})
+        page = http.get("/")
+        self.assertEqual(page.status_code, 200)
+        self.assertEqual(page.headers["cache-control"], "no-cache")
+
+    def test_development_keeps_api_docs(self):
+        main = self.load_main({"APP_ENV": "development"})
+        http = TestClient(main.app)
+        self.addCleanup(http.close)
+        self.assertEqual(http.get("/docs").status_code, 200)
+
+    def test_oversized_requests_are_rejected_before_reading_the_body(self):
+        main = self.load_main({"APP_ENV": "production"})
+        http = TestClient(main.app)
+        self.addCleanup(http.close)
+        response = http.post("/cafe/voice", content=b"0" * (main.MAX_BODY_BYTES + 1),
+                             headers={"content-type": "application/octet-stream"})
+        self.assertEqual(response.status_code, 413)
 
 
 if __name__ == "__main__":

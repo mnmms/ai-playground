@@ -52,6 +52,35 @@ uv run uvicorn main:app --reload
 uv run python -m unittest discover -s tests
 ```
 
+## 임시 공개 (내 컴퓨터 + Cloudflare Tunnel)
+
+시연용으로 내 컴퓨터의 서버에 https 주소를 붙여 다른 사람이 접속하게 합니다. [`cloudflared`](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/)가 필요하고 계정은 필요 없습니다.
+
+Windows PowerShell:
+
+```powershell
+cd 20261019-mocci-cafe-chatbot
+.\serve-public.ps1               # 개발 서버와 포트가 겹치면: .\serve-public.ps1 -Port 8765
+```
+
+출력에 나오는 `https://무작위이름.trycloudflare.com`이 공개 주소입니다. 멈추려면 Ctrl+C (서버도 같이 꺼지고 주소가 바로 닫힙니다).
+
+- **내 컴퓨터가 켜져 있고 Tailscale에 연결돼 있는 동안만** 열립니다. 수업 GPU 서버의 vLLM 주소(`100.x`)는 내 tailnet에서만 닿아서, 같은 컴퓨터에서 서버를 돌려야 합니다.
+- 주소를 아는 사람은 누구나 열 수 있습니다. 링크를 아무 데나 올리지 마세요.
+- `APP_ENV=production`으로 실행되어 `/docs`가 숨겨지고 `.env.production`의 값(운영용 `VLLM_BASE_URL`)이 `.env`보다 우선합니다.
+- 서버는 `127.0.0.1`에서만 열리고 바깥에서는 터널로만 들어옵니다.
+
+공개했을 때를 위한 보호 장치 (모두 `.env`로 한도를 바꿀 수 있습니다):
+
+| 보호 | 기본값 | 막는 것 |
+|---|---|---|
+| 손님별 대화 분리 | 탭마다 `session_id`, 1시간 보관, 500명까지 | 다른 손님의 말이 내 대화에 섞임 |
+| 글 질문 / 음성 / 주문 호출 제한 (IP별) | 분당 20 / 8 / 5 (`RATE_CHAT_PER_MIN` 등) | 한 사람이 반복 호출 |
+| 전체 합계 한도 | OpenAI 호출 시간당 400, 슬랙 시간당 60 (`RATE_PAID_PER_HOUR`, `RATE_SLACK_PER_HOUR`) | 여러 명이 합쳐서 요금·슬랙 도배 |
+| 크기 제한 | 글 300자, 녹음 2MB·오디오만, 요청 본문 2.5MB | 큰 파일로 STT 요금 유발 |
+
+> 이 구조는 **서버 한 대·메모리 저장**입니다. 클라우드(Vercel·Render 등)에 올리려면 (1) 클라우드에서 닿는 LLM 주소(공개 vLLM 또는 호스팅 모델)가 필요하고, (2) 서버리스가 아닌 컨테이너 호스트여야 하며(MCP가 프로세스를 띄움), (3) 대화·호출 제한을 Redis 같은 공용 저장소로 옮겨야 합니다.
+
 ## 사용법
 
 | 이렇게 말하면 | 이렇게 동작합니다 |
@@ -92,4 +121,5 @@ uv run python -m unittest discover -s tests
 - `mcp_staff_server.py`: 직원 호출·주문 전달 MCP 서버 (슬랙 웹훅)
 - `client.py`: vLLM·OpenAI 클라이언트
 - `docs/cafe_info.md`, `data/menu.json`: 매장 정보·말투·메뉴
-- `tests/test_cafe.py`: 테스트 53개
+- `guard.py`: 손님별 대화 분리·호출 횟수 제한 · `serve-public.ps1`: 임시 공개 실행
+- `tests/test_cafe.py`: 테스트 73개

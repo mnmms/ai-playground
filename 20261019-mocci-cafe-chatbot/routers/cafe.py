@@ -6,21 +6,38 @@ import re
 import sys
 import time
 from pathlib import Path
-from fastapi import APIRouter, HTTPException, UploadFile   # [FastAPI] 라우터, 오류 응답, 업로드된 파일
+from fastapi import APIRouter, Depends, Form, HTTPException, UploadFile   # [FastAPI] 라우터, 의존성, 폼 값, 오류 응답, 업로드된 파일
 from fastapi.responses import StreamingResponse            # [FastAPI] 응답을 조각조각 흘려보냄 (SSE에 사용)
 from pydantic import BaseModel, Field                      # [pydantic] 요청 본문의 형식·길이 검사
-from openai import BadRequestError, OpenAIError            # [openai SDK] 오류 종류 (BadRequestError = 400)
+from openai import APIConnectionError, APIStatusError, APITimeoutError, BadRequestError, OpenAIError   # [openai SDK] 오류 종류: 연결 실패 / 시간 초과 / 서버가 준 상태 코드 / 400
 from mcp import ClientSession, StdioServerParameters       # [mcp SDK] MCP 클라이언트
 from mcp.client.stdio import stdio_client                  # [mcp SDK] 자식 프로세스를 띄워 stdio로 통신
 from client import client, llm, LLM_MODEL                  # client = OpenAI(STT·TTS), llm = vLLM
 from cafe_tools import TOOLS, extract_filters, extract_order_items, get_menu, wants_order
+from guard import RateLimiter, SessionStore, make_limit   # 손님별 대화 분리, 호출 횟수 제한
 
 router = APIRouter(prefix="/cafe", tags=["카페 챗봇"])
 
 ROOT = Path(__file__).resolve().parent.parent
 
-# 모든 사용자의 텍스트·음성 대화를 함께 저장 (서버 재시작 시 초기화)
-chat_history = []
+# 손님(브라우저 탭)마다 대화 기록을 따로 저장합니다. (서버 재시작 시 초기화, guard.py 참고)
+sessions = SessionStore()
+# 호출 횟수 제한. 한도는 .env로 조절할 수 있습니다. (공개했을 때 OpenAI 요금·슬랙 도배를 막는 장치)
+limiter = RateLimiter()
+
+
+def env_int(name, default):
+    return int(os.getenv(name) or default)   # 비어 있는 값은 "설정 없음"으로 보고 기본값을 씁니다.
+
+
+limit_chat = make_limit(limiter, "chat", env_int("RATE_CHAT_PER_MIN", 20), 60,
+                        "paid", env_int("RATE_PAID_PER_HOUR", 400))
+limit_voice = make_limit(limiter, "voice", env_int("RATE_VOICE_PER_MIN", 8), 60,
+                         "paid", env_int("RATE_PAID_PER_HOUR", 400))
+limit_order = make_limit(limiter, "order", env_int("RATE_ORDER_PER_MIN", 5), 60,
+                         "slack", env_int("RATE_SLACK_PER_HOUR", 60))
+MAX_MESSAGE_CHARS = 300          # 한 번에 보낼 수 있는 글자 수
+MAX_AUDIO_BYTES = 2 * 1024 * 1024   # 녹음 파일 크기 (2MB, 대략 1분 안팎)
 # 수업 서버의 vLLM은 --max-model-len 2048이라 프롬프트가 짧아야 합니다. 단계별로 최근 대화만 보냅니다.
 ROUTER_HISTORY = 3
 ANSWER_HISTORY = 5
@@ -40,7 +57,8 @@ def elapsed_ms(start):
 
 
 class ChatRequest(BaseModel):
-    message: str
+    message: str = Field(max_length=MAX_MESSAGE_CHARS)
+    session_id: str | None = Field(default=None, max_length=64)   # 화면이 만든 대화 식별자
 
 
 # 요청할 때마다 읽어 수정한 내용을 바로 반영합니다. 매장 정보와 답변 규칙을 나눠 돌려줍니다.
@@ -295,9 +313,25 @@ def ask_llm(system_prompt, history, schema_name, schema, temperature, max_tokens
         # 컨텍스트 길이 초과 등. 호출한 쪽에서 더 짧게 다시 시도합니다.
         print(f"[LLM 거절] {schema_name}: {str(error)[:120]}", flush=True)
         return None
+    except APITimeoutError:
+        # [openai SDK] 연결은 됐지만 timeout(기본 30초) 안에 답이 오지 않은 경우. 서버가 바쁘거나 모델이 느린 것입니다.
+        # 수업 서버는 --max-num-seqs 1이라 여럿이 쓰면 줄을 서서 기다립니다.
+        print("[LLM 오류] vLLM 서버가 제한 시간 안에 응답하지 않았습니다.", flush=True)
+        raise HTTPException(status_code=503, detail="vLLM 서버가 제한 시간 안에 응답하지 않았습니다. 서버가 바쁜 것 같으니 잠시 뒤에 다시 시도해 주세요. (VLLM_TIMEOUT으로 시간을 늘릴 수 있습니다)")
+    except APIConnectionError as error:
+        # [openai SDK] 서버가 꺼져 있거나 주소·포트가 틀려 아예 연결이 안 된 경우
+        # 원인(연결 거부, 이름 해석 실패, 프록시 등)은 __cause__에 들어 있어 로그에 종류만 남깁니다. (주소는 남기지 않음)
+        cause = type(error.__cause__).__name__ if error.__cause__ else "알 수 없음"
+        print(f"[LLM 오류] vLLM 서버에 연결하지 못했습니다. (원인: {cause}) 서버를 켠 뒤 .env를 고쳤다면 서버를 다시 시작해야 반영됩니다.", flush=True)
+        raise HTTPException(status_code=503, detail="로컬 LLM 서버(vLLM)에 연결하지 못했습니다. 서버가 켜져 있는지, VLLM_BASE_URL의 주소와 포트가 맞는지 확인해 주세요.")
+    except APIStatusError as error:
+        # 연결은 됐지만 서버가 거절한 경우. 404면 그 주소에 vLLM이 없거나 모델 이름이 틀린 것입니다.
+        # (예: 다른 프로그램이 같은 포트를 쓰는 경우) "연결 실패"와 원인이 달라서 따로 알려 줍니다.
+        print(f"[LLM 오류] vLLM 쪽에서 {error.status_code}를 돌려줬습니다.", flush=True)
+        raise HTTPException(status_code=503, detail=f"서버는 응답했지만 vLLM이 요청을 받아들이지 않았습니다({error.status_code}). VLLM_BASE_URL(…/v1)이 vLLM 서버를 가리키는지, VLLM_MODEL이 {{주소}}/models의 이름과 같은지 확인해 주세요.")
     except OpenAIError:
-        print("[LLM 오류] vLLM 서버에 연결하지 못했습니다.", flush=True)
-        raise HTTPException(status_code=503, detail="로컬 LLM 서버(vLLM)에 연결하지 못했습니다. 서버가 켜져 있는지 확인해 주세요.")
+        print("[LLM 오류] vLLM 호출에 실패했습니다.", flush=True)
+        raise HTTPException(status_code=503, detail="로컬 LLM 서버(vLLM)를 호출하지 못했습니다. 서버 상태와 .env 설정을 확인해 주세요.")
     try:
         return json.loads(response.choices[0].message.content or "")
     except ValueError:
@@ -344,13 +378,14 @@ def speech_text(text):
 
 
 # 사용자 문장으로 답변 텍스트와 음성을 함께 보내기
-def answer_stream(message: str, transcript: str | None = None, stt_ms: int | None = None):
+def answer_stream(message: str, transcript: str | None = None, stt_ms: int | None = None,
+                  session_id: str | None = None):
     info, rules = load_cafe_info()
     timing = {} if stt_ms is None else {"stt": stt_ms}
 
-    # 성공했을 때만 기록에 남기도록, 이번 요청용 대화를 따로 만들기
+    # 성공했을 때만 기록에 남기도록, 이번 요청용 대화를 따로 만들기. 이 손님의 대화만 읽습니다.
     user_turn = {"role": "user", "content": message}
-    messages = chat_history + [user_turn]
+    messages = sessions.get(session_id) + [user_turn]
 
     # 1. 의도 분류 (Decision API): 명확한 직원 호출은 규칙으로, 나머지는 LLM으로
     start = time.perf_counter()
@@ -432,7 +467,7 @@ def answer_stream(message: str, transcript: str | None = None, stt_ms: int | Non
              "tool": tool_name, "guard": guard, "tight_retry": tight, "history": len(messages), "ms": timing}
 
     # 도구 호출 과정은 이번 요청에서만 쓰고, 질문과 최종 답변만 대화 기록에 추가
-    chat_history.extend([user_turn, {"role": "assistant", "content": answer}])
+    sessions.add(session_id, [user_turn, {"role": "assistant", "content": answer}])
 
     # 3. (음성 입력이면) 인식된 문장 → 답변 텍스트 → 디버그 정보 → 음성 조각 순서로 보내기
     def events():
@@ -457,7 +492,9 @@ def answer_stream(message: str, transcript: str | None = None, stt_ms: int | Non
                 return
         yield event({"type": "done"})
 
-    return StreamingResponse(events(), media_type="text/event-stream")
+    # 프록시(Cloudflare 등)가 응답을 모아서 한꺼번에 보내지 않고 조각이 오는 대로 전달하게 합니다.
+    return StreamingResponse(events(), media_type="text/event-stream",
+                             headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"})
 
 
 class OrderItem(BaseModel):
@@ -477,7 +514,7 @@ ORDER_REPLIES = {
 
 # 손님이 주문 카드에서 확인을 누르면 주문 내용을 슬랙으로 직원에게 전달합니다.
 # 화면이 보낸 금액은 믿지 않고, 메뉴 이름과 수량으로 서버가 다시 계산합니다.
-@router.post("/order")
+@router.post("/order", dependencies=[Depends(limit_order)])
 def confirm_order(request: OrderRequest):
     order = TOOLS["calculate_order"]([item.model_dump() for item in request.items])
     if not order["lines"] or order["unknown"]:
@@ -493,17 +530,22 @@ def confirm_order(request: OrderRequest):
 
 
 # 입력한 문장으로 답변 텍스트와 음성 보내기(STT 생략)
-@router.post("/chat")
+@router.post("/chat", dependencies=[Depends(limit_chat)])
 def chat(request: ChatRequest):
     message = request.message.strip()
     if not message:
         raise HTTPException(status_code=400, detail="메시지를 입력해 주세요.")
-    return answer_stream(message)
+    return answer_stream(message, session_id=request.session_id)
 
 
 # 녹음 파일을 텍스트로 바꾼 뒤 답변 텍스트와 음성 보내기
-@router.post("/voice")
-def voice(file: UploadFile):
+@router.post("/voice", dependencies=[Depends(limit_voice)])
+def voice(file: UploadFile, session_id: str | None = Form(default=None)):
+    # 녹음 파일이 아니거나 너무 크면 OpenAI에 보내기 전에 막습니다. (요금 보호)
+    if not (file.content_type or "").startswith("audio/"):
+        raise HTTPException(status_code=415, detail="녹음 파일(오디오)만 보낼 수 있습니다.")
+    if file.size is not None and file.size > MAX_AUDIO_BYTES:
+        raise HTTPException(status_code=413, detail="녹음이 너무 길어요. 짧게 나눠서 말해 주세요.")
     # 1. 녹음 파일을 텍스트로 변환(STT)
     # [OpenAI API] audio.transcriptions: 업로드된 파일(file.file)을 그대로 넘깁니다.
     start = time.perf_counter()
@@ -517,4 +559,4 @@ def voice(file: UploadFile):
         raise HTTPException(status_code=422, detail="인식된 문장이 없습니다.")
 
     # 2. 의도 분류 → 도구 → LLM 답변과 음성 변환(TTS)을 한 요청 안에서 처리
-    return answer_stream(message, transcript=message, stt_ms=stt_ms)
+    return answer_stream(message, transcript=message, stt_ms=stt_ms, session_id=session_id)

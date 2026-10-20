@@ -91,7 +91,7 @@
   <p id="caption" aria-label="실시간 음성 인식" hidden></p>
   <p id="status" role="status"></p>
   <form id="form">
-    <input id="input" type="text" placeholder="궁금한 걸 입력하세요" autocomplete="off">
+    <input id="input" type="text" placeholder="궁금한 걸 입력하세요" autocomplete="off" maxlength="300">
     <button id="mic" type="button" aria-label="음성으로 말하기" title="음성으로 말하기">🎤</button>
     <button id="send" type="submit">보내기</button>
   </form>
@@ -113,6 +113,18 @@ const INTENT_LABELS = {
   store_info: "매장 안내", staff_needed: "직원 호출", offtopic: "카페 외 질문",
 };
 const STARTERS = ["오늘 몇 시까지 영업해?", "카페인 없는 음료 있어?", "5천 원 이하 메뉴 추천해 줘", "아메리카노 두 잔이랑 딸기라떼 한 잔이면 얼마야?"];
+
+// 손님(이 탭)마다 다른 대화 식별자. 서버가 이 값으로 대화 기록을 따로 보관해서 다른 손님과 섞이지 않는다.
+// [Web API] crypto.randomUUID는 https 또는 localhost에서만 있어서, 없으면 Math.random으로 대신한다.
+// [Web API] sessionStorage: 탭을 닫기 전까지 새로고침해도 같은 대화를 이어 간다. (막혀 있으면 이번 화면에서만 유지)
+const SESSION_ID = (() => {
+  const make = () => (crypto.randomUUID ? crypto.randomUUID() : Math.random().toString(16).slice(2) + Date.now().toString(16));
+  try {
+    let id = sessionStorage.getItem("mocci-session");
+    if (!id) { id = make(); sessionStorage.setItem("mocci-session", id); }
+    return id;
+  } catch { return make(); }
+})();
 
 let busy = false;       // 답변을 기다리는 중
 let recorder = null;    // 녹음 중이면 MediaRecorder
@@ -325,7 +337,7 @@ function sendText(text) {
   return ask(() => fetch("/cafe/chat", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ message: text }),
+    body: JSON.stringify({ message: text, session_id: SESSION_ID }),
   }), userEl);
 }
 
@@ -335,6 +347,7 @@ function sendVoice(blob, filename) {
   hideCaption();
   const data = new FormData();
   data.append("file", blob, filename);
+  data.append("session_id", SESSION_ID);
   return ask(() => fetch("/cafe/voice", { method: "POST", body: data }), userEl);
 }
 
