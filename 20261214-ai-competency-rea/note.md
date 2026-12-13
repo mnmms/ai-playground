@@ -4,7 +4,7 @@ title: AI역량검사 REA
 kind: try                  # try(써 보기) / compare(모델 비교) / app(개발)
 models: []
 stack: []
-status: plan               # plan(예정) / wip(하는 중) / keep(쓸 만함) / drop(멈춤) — 직접 정함
+status: plan               # plan(예정) / wip(하는 중) / done(완료) / keep(쓸 만함) / drop(멈춤) — 직접 정함
 run: ""
 demo: []
 cost:

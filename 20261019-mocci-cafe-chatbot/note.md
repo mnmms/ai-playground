@@ -4,7 +4,7 @@ title: 모찌 카페 챗봇 (vLLM 의도 분류 + MCP 직원 호출 + 음성)
 kind: app
 models: [LGAI-EXAONE/EXAONE-4.0-1.2B (vLLM), gpt-transcribe (STT), gpt-4o-mini-tts (TTS)]
 stack: [Python, uv, FastAPI, vLLM, MCP, SSE, HTML, JavaScript, Web Speech API, Slack Webhook]
-status: wip
+status: done
 run: "uv run uvicorn main:app --reload"
 demo: []
 cost:

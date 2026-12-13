@@ -4,7 +4,7 @@ title: 얼굴과 목소리로 말하는 영상 만들기 (딥페이스 + TTS)
 kind: app
 models: []                 # 정해지면 채움 (예: 얼굴 애니메이션 모델, TTS 모델)
 stack: [Python, uv]
-status: wip
+status: plan
 run: ""                    # 환경을 세팅한 뒤 채움
 demo: []
 cost:

@@ -4,7 +4,7 @@ title: 웹캠 AI 네컷 사진 PWA
 kind: app
 models: [MediaPipe Selfie Segmenter, MediaPipe Face Landmarker]
 stack: [HTML, JavaScript, Canvas, getUserMedia, PWA, "@mediapipe/tasks-vision 1.1.0"]
-status: wip
+status: done
 run: "python -m http.server 5173 (이 폴더에서) → http://localhost:5173 (자세히: README.md)"
 demo: [demo/app-screen.jpg, demo/result-2x2.jpg, demo/app-mobile.jpg, demo/preview-cat.jpg, demo/preview-glasses.jpg, demo/preview-blush.jpg]
 cost:
