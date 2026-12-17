@@ -17,7 +17,7 @@
 | 2026-10-07 | [웹캠 AI 네컷 PWA](20261007-photobooth-pwa/) | 개발 | [실행 방법](20261007-photobooth-pwa/README.md#실행-내-컴퓨터) |
 | 2026-10-12 | [얼굴+목소리 놀이 (딥페이스·TTS)](20261012-face-voice-lab/) | 개발 | [실행 방법](20261012-face-voice-lab/README.md#실행-내-컴퓨터) |
 | 2026-10-19 | [모찌 카페 챗봇 (vLLM·MCP·음성)](20261019-mocci-cafe-chatbot/) | 개발 | [실행 방법](20261019-mocci-cafe-chatbot/README.md#실행-내-컴퓨터) |
-| 2026-12-14 | [AI역량검사 REA](20261214-ai-competency-rea/) | 써 보기 | 예정 (아직 시작 전) |
+| 2026-12-14 | [신역검 영상 면접 관찰](20261214-ai-competency-rea/) | 써 보기 | 예정 (아직 시작 전) |
 | 2026-12-14 | [숏폼 에이전트](20261214-shortform-agent/) | 개발 | 완료 (기록 전) |
 | 2026-12-17 | [면접 연습 서비스](20261217-interview-practice-lab/) | 개발 | 예정 (설계안만) |
 

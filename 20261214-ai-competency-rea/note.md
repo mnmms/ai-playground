@@ -1,6 +1,6 @@
 ---
 date: 2026-12-14
-title: AI역량검사 REA
+title: 신역검 영상 면접 관찰
 kind: try                  # try(써 보기) / compare(모델 비교) / app(개발)
 models: []
 stack: []
