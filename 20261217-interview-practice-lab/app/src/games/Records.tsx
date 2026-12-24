@@ -71,6 +71,7 @@ export function Records({ games, onExit }: { games: Game[]; onExit: () => void }
         <div>
           <h3>판 목록</h3>
           {all.length === 0 ? <p className="none">아직 기록이 없어요.</p> : (
+            <div className="list">{/* 판이 늘어도 화면 높이가 그대로이게 고정 높이 안에서 스크롤 (사용자 2026-12-25) [CSS: overflow] */}
             <table>
               <tbody>
                 {[...all].sort((a, b) => b.at.localeCompare(a.at)).map((a) => {
@@ -89,6 +90,7 @@ export function Records({ games, onExit }: { games: Game[]; onExit: () => void }
                 })}
               </tbody>
             </table>
+            </div>
           )}
         </div>
         <div>
@@ -108,19 +110,31 @@ export function Records({ games, onExit }: { games: Game[]; onExit: () => void }
 }
 
 // 과제마다 판 순서대로 정답률을 잇는 선. 라이브러리 없이 SVG polyline으로 그린다 [SVG]
-// 가로: 과제마다 첫 판 ~ 마지막 판을 폭 전체에 고르게, 세로: 0 ~ 100%
+// 가로: 날짜 축 (모든 과제가 같은 시간 축을 쓴다, 사용자 2026-12-25), 세로: 0 ~ 100%
 function Trend({ lines }: { lines: (Game & { list: Attempt[] })[] }) {
-  const W = 700, H = 230, L = 40, R = 560, T = 20, B = 200 // 오른쪽 140px은 선 끝 이름표 자리
+  const W = 700, H = 230, L = 40, R = 560, T = 20, B = 196 // 오른쪽 140px은 선 끝 이름표 자리, 아래 34px은 날짜 자리
+  const ts = lines.flatMap((g) => g.list.map((a) => new Date(a.at).getTime()))
+  const t0 = Math.min(...ts), t1 = Math.max(...ts)
+  const x = (iso: string) => (t1 > t0 ? L + ((new Date(iso).getTime() - t0) / (t1 - t0)) * (R - L) : (L + R) / 2)
+  // 날짜 눈금: 판이 있는 날마다 그날 첫 판 자리에. 앞 눈금과 44px보다 가까우면 글자가 겹쳐서 건너뛴다
+  const ticks: { x: number; label: string }[] = []
+  for (const a of lines.flatMap((g) => g.list).sort((p, q) => p.at.localeCompare(q.at))) {
+    const d = new Date(a.at)
+    const label = `${d.getMonth() + 1}.${d.getDate()}`
+    if (ticks.at(-1)?.label === label || (ticks.length && x(a.at) - ticks.at(-1)!.x < 44)) continue
+    ticks.push({ x: x(a.at), label })
+  }
   const y = (rate: number) => B - (rate / 100) * (B - T)
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="trend" role="img" aria-label="과제별 정답률 추이">
       {[0, 50, 100].map((r) => (
         <g key={r}><line x1={L} x2={R} y1={y(r)} y2={y(r)} /><text x={L - 8} y={y(r) + 4} textAnchor="end">{r}</text></g>
       ))}
+      {ticks.map((t) => <text key={t.label} x={t.x} y={B + 22} textAnchor="middle">{t.label}</text>)}
       {(() => {
         const drawn = lines.filter((g) => g.list.length).map((g) => {
-          const step = g.list.length > 1 ? (R - L) / (g.list.length - 1) : 0
-          return { g, pts: g.list.map((a, i) => [L + i * step, y(rateOf(a))]) }
+          const list = [...g.list].sort((p, q) => p.at.localeCompare(q.at))
+          return { g, pts: list.map((a) => [x(a.at), y(rateOf(a))]) }
         })
         // 선 끝 오른쪽 이름표가 서로 겹치지 않게 위에서부터 16px 이상 띄운다 (끝 점이 가까운 과제가 있어서)
         const tags = drawn.map((d) => d.pts.at(-1)![1] + 5).sort((a, b) => a - b)
@@ -133,7 +147,7 @@ function Trend({ lines }: { lines: (Game & { list: Attempt[] })[] }) {
               <polyline points={d.pts.map((p) => p.join(',')).join(' ')} />
               <circle cx={lx} cy={ly} r={6} />
               {/* 선 끝에 과제 이름을 붙여 범례 줄 없이 어느 선인지 보이게 */}
-              <text x={lx + 14} y={tags[order.indexOf(d)]} className="name">{d.g.name}</text>
+              <text x={R + 16} y={tags[order.indexOf(d)]} className="name">{/* 날짜 축이라 마지막 판이 오른쪽 끝이 아닐 수 있어, 이름표는 그래프 오른쪽 한 줄에 모은다 */}{d.g.name}</text>
             </g>
           )
         })
