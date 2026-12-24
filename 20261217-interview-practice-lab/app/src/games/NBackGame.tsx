@@ -33,8 +33,14 @@ export function NBack({ onExit }: { onExit: () => void }) {
           setResults(next)
           if (round === 1) return (setRound(2), setStep('intro'))
           setStep('done')
-          const marks = next.flatMap(score)
-          saveAttempt({ game: 'nback', at: new Date().toISOString(), correct: marks.filter(Boolean).length, total: marks.length })
+          // 문항마다 종류(라운드 + 정답) · 맞았는지 · 걸린 시간을 남겨 기록 화면에서 어디가 약한지 볼 수 있게 한다
+          const items = next.flatMap((res) =>
+            res.seq.flatMap((_, i) => {
+              const a = answerOf(res.seq, i, res.round)
+              return a ? [{ kind: `r${res.round}-${a}`, ok: res.responses[i]?.answer === a, ms: res.responses[i]?.ms ?? null }] : []
+            }),
+          )
+          saveAttempt({ game: 'nback', at: new Date().toISOString(), correct: items.filter((x) => x.ok).length, total: items.length, items })
         }}
       />
     )

@@ -8,7 +8,7 @@ const PICK_MS = 250 // 답한 뒤 고른 칸이 보이는 시간. 그다음 바�
 const WHO = ['주황', '파랑']
 const SURE = ['', '불확실', '조금 확실', '확실', '매우 확실']
 type Answers = (number | null)[][] // 문항마다 [주황 답, 파랑 답], 답은 응답 칸 번호 0 ~ 7
-type Done = { trials: Trial[]; answers: Answers }
+type Done = { trials: Trial[]; answers: Answers; times: (number | null)[][] } // times = 질문마다 답하는 데 걸린 시간(ms)
 
 // 시작 창 → 설명 → 플레이 → 완료 창 → 결과. 도형 순서 기억하기와 같은 흐름이고 버튼을 눌러야 시작한다
 export function Hide({ onExit }: { onExit: () => void }) {
@@ -47,8 +47,14 @@ export function Hide({ onExit }: { onExit: () => void }) {
         onDone={(d) => {
           setDone(d)
           setStep('done')
-          const marks = d.trials.flatMap((t, i) => t.asked.map((c, k) => d.answers[i][k] !== null && saidFound(d.answers[i][k]!) === found(t, c)))
-          saveAttempt({ game: 'hide', at: new Date().toISOString(), correct: marks.filter(Boolean).length, total: marks.length })
+          // 질문마다 종류(찾음 · 놓침) · 맞았는지 · 걸린 시간 · 확신도를 남긴다
+          const items = d.trials.flatMap((t, i) =>
+            t.asked.map((c, k) => {
+              const mine = d.answers[i][k]
+              return { kind: found(t, c) ? 'found' : 'missed', ok: mine !== null && saidFound(mine) === found(t, c), ms: d.times[i][k], ...(mine !== null && { sure: confidence(mine) }) }
+            }),
+          )
+          saveAttempt({ game: 'hide', at: new Date().toISOString(), correct: items.filter((x) => x.ok).length, total: items.length, items })
         }}
       />
     )
@@ -79,14 +85,17 @@ function Play({ onDone }: { onDone: (d: Done) => void }) {
   // 답은 화면을 다시 그릴 필요가 없는 값이라 ref에 모은다 [React: useRef]
   const answers = useRef<Answers>(trials.map(() => [null, null]))
   const timer = useRef(0)
+  const times = useRef<(number | null)[][]>(trials.map(() => [null, null]))
+  const shownAt = useRef(0)
   const { i, p } = at
   const t = trials[i]
-  const next = () => (p < 3 ? setAt({ i, p: p + 1 }) : i + 1 < TRIALS ? setAt({ i: i + 1, p: 0 }) : onDone({ trials, answers: answers.current }))
+  const next = () => (p < 3 ? setAt({ i, p: p + 1 }) : i + 1 < TRIALS ? setAt({ i: i + 1, p: 0 }) : onDone({ trials, answers: answers.current, times: times.current }))
 
   // 단계 하나의 시간표: 최대 3초 뒤 다음 단계로 [React: useEffect, Web API: setTimeout]
   useEffect(() => {
     setPicked(null)
     setLeft(STEP_MS / 1000)
+    shownAt.current = performance.now()
     const tick = setInterval(() => setLeft((s) => Math.max(0, s - 1)), 1000)
     timer.current = window.setTimeout(next, STEP_MS)
     return () => (clearInterval(tick), clearTimeout(timer.current))
@@ -98,6 +107,7 @@ function Play({ onDone }: { onDone: (d: Done) => void }) {
   const pick = (v: number) => {
     if (p < 2 || answers.current[i][p - 2] !== null) return
     answers.current[i][p - 2] = v
+    times.current[i][p - 2] = Math.round(performance.now() - shownAt.current)
     setPicked(v)
     clearTimeout(timer.current)
     timer.current = window.setTimeout(next, PICK_MS)

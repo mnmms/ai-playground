@@ -1,35 +1,143 @@
-import { loadAttempts } from './history'
+import { useState } from 'react'
+import { type Attempt, loadAttempts, removeAttempt } from './history'
+import { avgMsOf, groupBy, noAnswerOf, rateOf, summarize } from './stats'
 
-// 내 연습 기록: 과제마다 판별 맞힌 비율을 막대로 늘어놓는다 (사용자 2026-12-25).
+// 내 연습 기록 대시보드 (사용자 2026-12-25: 시안 D1 "한 화면", 그래프는 라이브러리 없이 직접).
+// 위에서부터 요약 숫자 → 정답률 추이 선 + 약한 곳 막대 → 판 목록 + 확신도별 정답률.
 // 새로 저장하는 것은 없고, 게임이 끝날 때 남긴 기록을 읽기만 한다. [Web API: localStorage]
-export function Records({ games, onExit }: { games: { id: string; name: string }[]; onExit: () => void }) {
+type Game = { id: string; name: string }
+const COLOR: Record<string, string> = { nback: '#00a37a', hide: '#6b74c4' } // 과제마다 선 · 점 색
+// 문항 종류(history.ts의 kind)를 화면 이름으로. 이 순서대로 막대를 늘어놓는다
+const KINDS: [string, string][] = [
+  ['r1-none', '라운드 1 · 다름'], ['r1-two', '라운드 1 · 2번째 전'],
+  ['r2-none', '라운드 2 · 다름'], ['r2-two', '라운드 2 · 2번째 전'], ['r2-three', '라운드 2 · 3번째 전'],
+  ['found', '위치 · 찾음'], ['missed', '위치 · 못 찾음'],
+]
+const WEAK = 60 // 이 정답률(%) 밑이면 약한 곳으로 빨갛게
+
+export function Records({ games, onExit }: { games: Game[]; onExit: () => void }) {
+  const [, redraw] = useState(0) // 기록을 지운 뒤 다시 읽게 한다 [React: useState]
+  const byGame = games.map((g) => ({ ...g, list: loadAttempts(g.id) }))
+  const all = byGame.flatMap((g) => g.list)
+  const sum = summarize(all)
+  // 문항 기록(items)은 2026-12-25부터라 예전 판은 약한 곳 · 확신도 계산에서 저절로 빠진다
+  const items = all.flatMap((a) => a.items ?? [])
+  const kinds = groupBy(items, (it) => it.kind)
+  const sure = groupBy(items, (it) => (it.sure ? String(it.sure) : undefined))
+  const nameOf = (id: string) => games.find((g) => g.id === id)?.name ?? id
+  const remove = (a: Attempt) => {
+    const when = new Date(a.at).toLocaleString('ko-KR')
+    // 연습이 아니었던 판을 지운다. 되돌릴 수 없어 한 번 묻는다 [Web API: confirm]
+    if (confirm(`${nameOf(a.game)} ${when} 기록(${a.correct}/${a.total})을 지울까요?`)) (removeAttempt(a), redraw((n) => n + 1))
+  }
+
   return (
-    <section className="panel result">
-      <h2>내 연습 기록</h2>
-      {games.map((g) => {
-        const list = loadAttempts(g.id)
-        const rates = list.map((a) => Math.round((a.correct / a.total) * 100))
-        return (
-          <div key={g.id}>
-            <h3>{g.name}{list.length > 0 && ` · ${list.length}번 · 최고 ${Math.max(...rates)}% · 최근 ${rates.at(-1)}%`}</h3>
-            {list.length === 0 ? <p className="none">아직 기록이 없어요.</p> : (
-              <div className="bars">
-                {list.map((a, i) => {
-                  const d = new Date(a.at)
+    <section className="panel dash">
+      <header><h2>내 연습 기록</h2><button className="btn ghost" onClick={onExit}>목록</button></header>
+
+      <div className="strip">
+        <div><b>{sum.count}</b><span>연습한 판</span></div>
+        <div><b>{sum.days}</b><span>연습한 날</span></div>
+        <div><b>{sum.last7}</b><span>최근 7일</span></div>
+        <div className="hl"><b>{sum.rate === null ? '-' : `${sum.rate}%`}</b><span>전체 정답률</span></div>
+      </div>
+
+      <div className="cols">
+        <div>
+          <h3>정답률 추이</h3>
+          {all.length === 0 ? <p className="none">아직 기록이 없어요.</p> : <Trend lines={byGame} />}
+        </div>
+        <div>
+          <h3>어디가 약한지</h3>
+          {items.length === 0 ? <p className="none">새로 하는 판부터 문항 종류별로 모여요.</p> : (
+            <div className="weak">
+              {KINDS.filter(([k]) => kinds[k]).map(([k, label]) => {
+                const r = Math.round((kinds[k].ok / kinds[k].total) * 100)
+                return (
+                  <div key={k} className={r < WEAK ? 'bad' : ''}>
+                    <span>{label}</span>
+                    {/* 막대 길이 = 정답률. CSS 너비로만 그린다 [CSS] */}
+                    <div className="t"><i style={{ width: `${r}%` }} /></div>
+                    <b>{r}%</b>
+                  </div>
+                )
+              })}
+            </div>
+          )}
+        </div>
+      </div>
+
+      <div className="cols">
+        <div>
+          <h3>판 목록</h3>
+          {all.length === 0 ? <p className="none">아직 기록이 없어요.</p> : (
+            <table>
+              <tbody>
+                {[...all].sort((a, b) => b.at.localeCompare(a.at)).map((a) => {
+                  const ms = avgMsOf(a)
+                  const miss = noAnswerOf(a)
                   return (
-                    <div key={i} title={`${d.toLocaleString('ko-KR')} · ${a.correct} / ${a.total}`}>
-                      <b>{a.correct}/{a.total}</b>
-                      <i style={{ height: `${rates[i]}%` }} />
-                      <small>{d.getMonth() + 1}.{d.getDate()}</small>
-                    </div>
+                    <tr key={a.game + a.at}>
+                      <td><i className="dot" style={{ background: COLOR[a.game] }} />{nameOf(a.game)}</td>
+                      <td>{new Date(a.at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</td>
+                      <td>{a.correct} / {a.total}</td>
+                      <td>{ms === null ? '-' : `${(ms / 1000).toFixed(1)}초`}</td>
+                      <td>{miss === null ? '-' : `무응답 ${miss}`}</td>
+                      <td><button className="x" aria-label="이 기록 지우기" onClick={() => remove(a)}>✕</button></td>
+                    </tr>
                   )
                 })}
-              </div>
-            )}
-          </div>
-        )
-      })}
-      <div className="row"><button className="btn ghost" onClick={onExit}>목록</button></div>
+              </tbody>
+            </table>
+          )}
+        </div>
+        <div>
+          <h3>확신도별 정답률 (위치 기억)</h3>
+          {Object.keys(sure).length === 0 ? <p className="none">위치 기억하기를 하면 모여요.</p> : (
+            <div className="sure">
+              {['1', '2', '3', '4'].map((k) => {
+                const r = sure[k] ? Math.round((sure[k].ok / sure[k].total) * 100) : 0
+                return <div key={k}><b>{sure[k] ? `${r}%` : ''}</b><i style={{ height: `calc((100% - 44px) * ${r / 100})` }} />{/* 위 % 글자 · 아래 번호 자리(44px)를 빼고 높이를 나눈다 [CSS: calc] */}<span>{k}</span></div>
+              })}
+            </div>
+          )}
+        </div>
+      </div>
     </section>
+  )
+}
+
+// 과제마다 판 순서대로 정답률을 잇는 선. 라이브러리 없이 SVG polyline으로 그린다 [SVG]
+// 가로: 과제마다 첫 판 ~ 마지막 판을 폭 전체에 고르게, 세로: 0 ~ 100%
+function Trend({ lines }: { lines: (Game & { list: Attempt[] })[] }) {
+  const W = 700, H = 230, L = 40, R = 560, T = 20, B = 200 // 오른쪽 140px은 선 끝 이름표 자리
+  const y = (rate: number) => B - (rate / 100) * (B - T)
+  return (
+    <svg viewBox={`0 0 ${W} ${H}`} className="trend" role="img" aria-label="과제별 정답률 추이">
+      {[0, 50, 100].map((r) => (
+        <g key={r}><line x1={L} x2={R} y1={y(r)} y2={y(r)} /><text x={L - 8} y={y(r) + 4} textAnchor="end">{r}</text></g>
+      ))}
+      {(() => {
+        const drawn = lines.filter((g) => g.list.length).map((g) => {
+          const step = g.list.length > 1 ? (R - L) / (g.list.length - 1) : 0
+          return { g, pts: g.list.map((a, i) => [L + i * step, y(rateOf(a))]) }
+        })
+        // 선 끝 오른쪽 이름표가 서로 겹치지 않게 위에서부터 16px 이상 띄운다 (끝 점이 가까운 과제가 있어서)
+        const tags = drawn.map((d) => d.pts.at(-1)![1] + 5).sort((a, b) => a - b)
+        for (let i = 1; i < tags.length; i++) tags[i] = Math.max(tags[i], tags[i - 1] + 16)
+        const order = [...drawn].sort((a, b) => a.pts.at(-1)![1] - b.pts.at(-1)![1])
+        return drawn.map((d) => {
+          const [lx, ly] = d.pts.at(-1)!
+          return (
+            <g key={d.g.id} style={{ color: COLOR[d.g.id] }}>
+              <polyline points={d.pts.map((p) => p.join(',')).join(' ')} />
+              <circle cx={lx} cy={ly} r={6} />
+              {/* 선 끝에 과제 이름을 붙여 범례 줄 없이 어느 선인지 보이게 */}
+              <text x={lx + 14} y={tags[order.indexOf(d)]} className="name">{d.g.name}</text>
+            </g>
+          )
+        })
+      })()}
+    </svg>
   )
 }
