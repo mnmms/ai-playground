@@ -1,0 +1,161 @@
+/* 화면 전체 꾸밈. 녹화(2026-12-09)의 과제 화면과 같은 모양으로 맞춘다 (사용자 2026-12-25).
+   색 · 카드 · 버튼은 다음 과제(위치 기억 격자 · 확신도 칸)에도 그대로 쓰도록 변수와 공통 클래스로 둔다. [CSS] */
+:root {
+  font-family: 'Pretendard', 'Malgun Gothic', 'Segoe UI', sans-serif;
+  color: #26282c;
+  background: radial-gradient(ellipse at 50% 40%, #fafafa, #e9eaec 80%) fixed;
+  --sub: #6d7179; /* 설명 글 */
+  --line: #e4e6ea; /* 칸 테두리 */
+  --soft: #f5f6f7; /* 버튼 · 빈 칸 바탕 */
+  --mint: #8dcfbd; /* 도형 · 강조 */
+  --mint-text: #4eae94;
+  --mint-bg: #e6f6f1; /* 고른 키 */
+  --blue: #6b74c4; /* 진행 막대 · 남은 시간 */
+  --red: #c4646a; /* 마지막 1초 */
+  --ok: #7cc96e; /* 응답 완료 표 */
+  /* 버튼은 연한 색 대신 원색으로 (사용자 2026-12-25) */
+  --btn: #00a37a; /* 시작 · 다시 하기 */
+  --btn-ok: #1fae3a; /* 완료 ✓ */
+  --btn-ghost: #2f6fed; /* 목록 */
+}
+* { box-sizing: border-box; }
+html { min-height: 100%; }
+body { margin: 0; }
+main { min-height: 100vh; display: grid; place-items: center; padding: 24px; }
+button { font: inherit; cursor: pointer; border: 0; }
+button:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+
+/* 흰 판: 모든 화면의 바탕 카드 */
+.panel { background: #fff; border-radius: 22px; width: min(1080px, 100%); box-shadow: 0 18px 50px rgb(40 44 52 / 10%); overflow: hidden; }
+.btn { font-weight: 700; color: #fff; background: var(--btn); border-radius: 999px; padding: 14px 0; width: 180px; }
+.btn.ok { background: var(--btn-ok); }
+.btn.ghost { background: var(--btn-ghost); }
+.btn:hover { filter: brightness(1.08); }
+
+/* 과제 아이콘: 노랑 · 연두 타일에 겹친 네모 (녹화의 과제 아이콘 모양) */
+.icon { width: 64px; height: 64px; border-radius: 16px; background: linear-gradient(135deg, #f3f27a, #c9ec6e); position: relative; }
+.icon::before, .icon::after { content: ''; position: absolute; border-radius: 4px; }
+.icon::before { left: 14px; top: 22px; width: 18px; height: 24px; background: #7fd08f; }
+.icon::after { left: 26px; top: 16px; width: 22px; height: 26px; background: #fffc; box-shadow: inset 0 0 0 6px #fff9; }
+
+/* 첫 화면: 과제 목록 */
+.home { padding: 30px 34px; height: 560px; } /* 과제 수와 상관없이 첫 화면 판 높이를 고정 (사용자 2026-12-25). 넘치면 판 안에서 스크롤 */
+.home .tiles { max-height: 460px; overflow-y: auto; }
+.home h1 { margin: 0 0 22px; font-size: 22px; }
+.tiles { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
+.tile { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 12px; text-align: left; background: #f3faf7; border: 1px solid #d9efe7; border-radius: 16px; padding: 18px; color: inherit; }
+.tile b { font-size: 16px; }
+.tile span { color: var(--sub); font-size: 13px; }
+.tile .icon { grid-row: span 2; grid-column: 2; transform: scale(.7); margin: -10px; }
+.tile:disabled { background: var(--soft); border-color: var(--line); cursor: default; opacity: .6; }
+
+/* 가운데 작은 창: 과제 시작 · 완료 */
+.modal { width: 380px; padding: 34px 40px; text-align: left; }
+.modal.center { text-align: center; }
+.modal.center .icon { margin: 0 auto; }
+.modal header { display: flex; justify-content: space-between; align-items: flex-start; }
+.modal h2 { margin: 22px 0 14px; font-size: 21px; line-height: 1.45; }
+.modal p { margin: 0 0 10px; color: var(--sub); font-size: 14px; line-height: 1.6; }
+.modal .btn { display: block; margin: 26px auto 0; }
+.timer { border: 1.5px solid var(--line); border-radius: 10px; min-width: 46px; padding: 4px 10px; text-align: center; font-size: 20px; font-weight: 700; color: var(--blue); background: #fff; }
+.timer.low { color: var(--red); background: #f9e6e7; border-color: #f0c9cb; }
+.timer.zero { color: #fff; background: var(--red); border-color: var(--red); }
+
+/* 라운드 설명: 왼쪽 작은 화면 그림 + 오른쪽 번호 규칙 + 아래 시작 버튼 */
+.intro { width: min(760px, 100%); }
+.intro > header { padding: 22px 30px; border-bottom: 1px solid var(--line); font-size: 15px; color: var(--sub); }
+.intro > header b { color: #26282c; margin-left: 14px; padding-left: 14px; border-left: 1px solid var(--line); }
+.intro .body { display: grid; grid-template-columns: 300px 1fr; gap: 30px; padding: 26px 40px 10px; align-items: start; }
+.mini { height: 160px; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; position: relative; }
+.mini > div { transform: scale(.36); transform-origin: top left; width: 834px; pointer-events: none; }
+.intro ol { margin: 0; padding-left: 18px; color: #3d4047; font-size: 14px; line-height: 1.6; display: grid; gap: 10px; }
+.intro footer { padding: 20px 40px 28px; display: flex; justify-content: center; }
+
+/* 플레이 화면 */
+.play > header { display: flex; align-items: center; gap: 14px; padding: 16px 26px; font-size: 14px; }
+.play .num { font-weight: 700; min-width: 22px; padding-right: 14px; border-right: 1px solid var(--line); }
+.play .say { flex: 1; color: #3d4047; }
+.play .left { border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; font-weight: 600; }
+.bar { position: relative; height: 6px; background: #e3e6ef; }
+.bar i { display: block; height: 100%; width: 0; background: var(--blue); }
+.bar i.run { animation: fill linear forwards; }
+.bar.low i { background: var(--red); }
+@keyframes fill { to { width: 100%; } }
+/* 응답 완료 표: 답한 순간 막대가 있던 자리 밑에 붙는다 */
+.done { position: absolute; top: 12px; transform: translateX(-50%); background: var(--ok); color: #fff; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 6px; white-space: nowrap; }
+.done::before { content: ''; position: absolute; left: 50%; top: -5px; margin-left: -5px; border: 5px solid transparent; border-top: 0; border-bottom-color: var(--ok); }
+.play h2 { margin: 40px 0 0; text-align: center; font-size: 22px; line-height: 1.5; }
+.play h2 em { font-style: normal; color: var(--mint-text); }
+
+.stage { display: flex; gap: 60px; justify-content: center; align-items: center; height: 380px; }
+/* 도형 카드: 뒤에 비스듬한 카드 두 장을 겹쳐 카드 묶음처럼 보이게 한다 */
+.stack { position: relative; width: 186px; height: 210px; }
+.stack::before, .stack::after, .card { position: absolute; inset: 0; border-radius: 16px; background: #fff; border: 1px solid #eceef0; box-shadow: 0 8px 22px rgb(40 44 52 / 8%); }
+.stack::before { content: ''; transform: rotate(-9deg); }
+.stack::after { content: ''; transform: rotate(6deg); }
+.card { z-index: 1; padding: 8px; border: 0; box-shadow: 0 10px 28px rgb(40 44 52 / 14%); }
+.card > div { height: 100%; border-radius: 10px; background: linear-gradient(#f2f3f3, #fafafa); display: grid; place-items: center; }
+.shape { display: grid; }
+.shape i.on { background: var(--mint); }
+.shape.wedge { display: flex; gap: 6%; }
+.shape.wedge i { flex: 1; background: var(--mint); clip-path: polygon(0 0, 100% 0, 50% 100%); }
+
+/* 키 안내 줄 */
+.keys { display: grid; gap: 12px; width: 330px; }
+.key { display: grid; grid-template-columns: 116px 1fr; align-items: center; height: 54px; padding: 0 22px; border-radius: 14px; background: var(--soft); border: 1px solid var(--line); color: var(--sub); font-size: 13px; }
+.key > span:last-child { text-align: right; }
+.key b { color: #3d4047; }
+kbd { justify-self: center; font: 700 11px 'Segoe UI', sans-serif; letter-spacing: .04em; color: #6d7179; border: 1.5px solid #8b9098; border-radius: 6px; background: #fff; display: grid; place-items: center; height: 30px; width: 30px; }
+kbd.wide { width: 100%; }
+.key.on { background: var(--mint-bg); border-color: #c4eadf; color: var(--mint-text); }
+.key.on kbd { border-color: var(--mint-text); color: var(--mint-text); background: var(--mint-bg); }
+.key.on b { color: var(--mint-text); }
+.keys.wait .key { opacity: .45; }
+
+/* 결과: 도형을 나온 순서대로 늘어놓고 정답 · 내 답을 칸마다 */
+.result { padding: 28px 34px; }
+.result h2 { margin: 0 0 6px; font-size: 22px; }
+.result h3 { margin: 22px 0 10px; font-size: 15px; }
+.strip { display: flex; flex-wrap: wrap; gap: 8px; }
+.cell { width: 108px; padding: 8px 4px; border-radius: 12px; background: var(--soft); border: 1px solid var(--line); display: grid; justify-items: center; gap: 4px; font-size: 12px; }
+.cell small { color: var(--sub); }
+.cell em { font-style: normal; color: var(--sub); white-space: nowrap; font-size: 11px; }
+.cell.ok { background: var(--mint-bg); border-color: #c4eadf; }
+.cell.bad { background: #fbeced; border-color: #f0c9cb; }
+.cell.bad em { color: var(--red); font-weight: 700; }
+.result .row { display: flex; gap: 12px; justify-content: flex-end; margin-top: 26px; }
+
+/* 위치 기억하기: 6×6 격자 · 응답 8칸 · 결과의 작은 격자 */
+.grid { display: grid; grid-template-columns: repeat(6, 52px); gap: 6px; justify-content: center; margin: 26px 0; --orange: #f08a24; }
+.grid i { height: 52px; border-radius: 10px; background: var(--soft); border: 1px solid var(--line); display: grid; place-items: center; font-style: normal; font-size: 28px; }
+.grid .star::after { content: '★'; color: #e9b93a; }
+.grid .seek::after, .grid .a0::after, .grid .a1::after { content: ''; width: 26px; height: 26px; border-radius: 50%; border: 7px solid #a3a8b0; }
+.grid .a0::after { border-color: var(--orange); }
+.grid .a1::after { border-color: var(--blue); }
+.grid.small { grid-template-columns: repeat(6, 14px); gap: 2px; margin: 0; }
+.grid.small i { height: 14px; border-radius: 3px; }
+.grid.small i::after { display: none; }
+.grid.small .star { background: #f3d77a; border-color: #e9b93a; }
+.grid.small .a0 { outline: 2.5px solid var(--orange); }
+.grid.small .a1 { outline: 2.5px solid var(--blue); }
+.scale { display: grid; grid-template-columns: repeat(8, 1fr); gap: 8px; padding: 0 50px 34px; }
+.scale button { display: grid; gap: 2px; padding: 10px 0; border-radius: 12px; background: var(--soft); border: 1px solid var(--line); color: var(--sub); font-size: 12px; }
+.scale button:nth-child(4) { margin-right: 14px; } /* 놓쳤다 넷과 찾았다 넷 사이를 띄운다 */
+.scale button:nth-child(5) { margin-left: 14px; }
+.scale b { color: #3d4047; font-size: 14px; }
+.scale button:hover, .scale button.on { background: var(--mint-bg); border-color: #c4eadf; }
+.trials { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; }
+.trial { display: flex; gap: 14px; align-items: center; padding: 10px 14px; border-radius: 12px; background: var(--soft); border: 1px solid var(--line); font-size: 12px; }
+.trial small { color: var(--sub); }
+.trial p { margin: 3px 0 0; display: flex; gap: 8px; white-space: nowrap; }
+.trial em { font-style: normal; color: var(--sub); }
+.trial p.bad em { color: var(--red); font-weight: 700; }
+
+/* 내 연습 기록: 판마다 맞힌 비율을 막대로 */
+.home h1 { display: flex; justify-content: space-between; align-items: center; }
+.home h1 .btn { font-size: 14px; padding: 10px 0; width: 140px; }
+.bars { display: flex; gap: 10px; overflow-x: auto; padding-bottom: 4px; }
+.bars > div { display: grid; grid-template-rows: auto 110px auto; justify-items: center; gap: 4px; min-width: 44px; font-size: 11px; }
+.bars i { align-self: end; width: 26px; border-radius: 6px 6px 0 0; background: var(--mint); min-height: 2px; }
+.bars small, .result .none { color: var(--sub); }
+.result .none { font-size: 13px; margin: 0; }
