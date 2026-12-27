@@ -125,6 +125,8 @@ function Trend({ lines }: { lines: (Game & { list: Attempt[] })[] }) {
     ticks.push({ x: x(a.at), label })
   }
   const y = (rate: number) => B - (rate / 100) * (B - T)
+  // 마우스를 올린(또는 Tab으로 고른) 점: 그 판의 날짜 · 맞힌 수 · 정답률을 말풍선으로 (사용자 2026-12-28) [React: useState]
+  const [hover, setHover] = useState<{ x: number; y: number; name: string; color: string; a: Attempt } | null>(null)
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="trend" role="img" aria-label="과제별 정답률 추이">
       {[0, 50, 100].map((r) => (
@@ -134,7 +136,7 @@ function Trend({ lines }: { lines: (Game & { list: Attempt[] })[] }) {
       {(() => {
         const drawn = lines.filter((g) => g.list.length).map((g) => {
           const list = [...g.list].sort((p, q) => p.at.localeCompare(q.at))
-          return { g, pts: list.map((a) => [x(a.at), y(rateOf(a))]) }
+          return { g, list, pts: list.map((a) => [x(a.at), y(rateOf(a))]) }
         })
         // 선 끝 오른쪽 이름표가 서로 겹치지 않게 위에서부터 16px 이상 띄운다 (끝 점이 가까운 과제가 있어서)
         const tags = drawn.map((d) => d.pts.at(-1)![1] + 5).sort((a, b) => a - b)
@@ -151,6 +153,30 @@ function Trend({ lines }: { lines: (Game & { list: Attempt[] })[] }) {
             </g>
           )
         })
+      })()}
+      {/* 점마다 보이지 않는 넓은 원을 깔아 마우스가 잘 걸리게 한다. 꾸밈은 index.css 대신 style로 (다른 작업이 그 파일을 고치는 중이고, .trend circle · text 규칙보다 앞서야 해서) [SVG] */}
+      {lines.filter((g) => g.list.length).map((g) =>
+        [...g.list].sort((p, q) => p.at.localeCompare(q.at)).map((a) => {
+          const px = x(a.at), py = y(rateOf(a))
+          const show = () => setHover({ x: px, y: py, name: g.name, color: COLOR[g.id], a })
+          return <circle key={g.id + a.at} cx={px} cy={py} r={11} style={{ fill: 'transparent', outline: 'none' }} tabIndex={0} aria-label={`${g.name} ${new Date(a.at).toLocaleString('ko-KR')} ${a.correct}/${a.total}`}
+            onMouseEnter={show} onFocus={show} onMouseLeave={() => setHover(null)} onBlur={() => setHover(null)} />
+        }),
+      )}
+      {hover && (() => {
+        const w = 226, h = 50
+        // 말풍선이 그래프 밖으로 나가지 않게: 오른쪽 끝이면 점 왼쪽에, 위가 모자라면 점 아래에
+        const bx = hover.x + 14 + w > W ? hover.x - 14 - w : hover.x + 14
+        const by = hover.y - h - 10 < 0 ? hover.y + 12 : hover.y - h - 10
+        const when = new Date(hover.a.at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+        return (
+          <g pointerEvents="none">
+            <circle cx={hover.x} cy={hover.y} r={7} style={{ fill: hover.color, stroke: '#fff', strokeWidth: 3 }} />
+            <rect x={bx} y={by} width={w} height={h} rx={10} fill="#26282c" opacity={0.92} />
+            <text x={bx + 12} y={by + 20} style={{ fill: '#fff', fontSize: 13, fontWeight: 700 }}>{hover.name}</text>
+            <text x={bx + 12} y={by + 38} style={{ fill: '#d6d9de', fontSize: 12 }}>{when} · {hover.a.correct} / {hover.a.total} · {rateOf(hover.a)}%</text>
+          </g>
+        )
       })()}
     </svg>
   )
