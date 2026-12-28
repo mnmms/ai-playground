@@ -188,3 +188,95 @@ kbd.wide { width: 100%; }
 .sure { display: flex; gap: 14px; height: 170px; }
 .sure > div { flex: 1; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; gap: 6px; font-size: 13px; font-weight: 700; }
 .sure i { width: 100%; border-radius: 8px 8px 0 0; background: linear-gradient(#6b74c4, #9aa2e0); }
+
+/* 도형 돌리기: 처음 → 목표 그림, 조작 네 개, 쌓은 순서 */
+.rotate { display: flex; gap: 34px; justify-content: center; align-items: stretch; padding: 34px 30px 10px; }
+.pair { display: flex; align-items: center; gap: 14px; border: 1px solid var(--line); border-radius: 16px; padding: 18px; }
+.pair > div { display: grid; justify-items: center; gap: 12px; padding: 14px; border-radius: 12px; color: var(--sub); font-size: 13px; }
+.pair .goal { background: var(--mint-bg); color: var(--mint-text); }
+.pair em { font-style: normal; font-size: 30px; color: var(--mint); }
+.figure { width: 150px; height: 150px; display: grid; place-items: center; }
+.figure b { font: 800 96px/1 'Segoe UI', sans-serif; color: #26282c; }
+.pattern { display: grid; width: 96px; border: 1px solid #26282c; }
+.pattern i { aspect-ratio: 1; border: 1px solid #26282c; background: #fff; }
+.pattern i.on { background: #9aa0a8; }
+.figure.small { width: 60px; height: 60px; flex: none; }
+.figure.small b { font-size: 38px; }
+.figure.small .pattern { width: 38px; }
+.side { display: grid; gap: 12px; width: 440px; }
+.ops { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.ops button { display: grid; gap: 6px; padding: 14px 4px; border-radius: 14px; background: #fff; border: 1.5px solid #c4eadf; color: var(--mint-text); font-size: 12px; }
+.ops b { font-size: 26px; line-height: 1; }
+.ops button:hover:not(:disabled) { background: var(--mint-bg); }
+.ops button:disabled, .tools button:disabled { opacity: .4; cursor: default; }
+.tray { display: flex; gap: 12px; background: var(--soft); border: 1px solid var(--line); border-radius: 14px; padding: 14px; }
+.slots { flex: 1; display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.slots i { display: grid; place-items: center; height: 52px; border-radius: 10px; font-style: normal; font-size: 24px; font-weight: 700; color: #d5d8dd; }
+.slots i.on { background: #fff; border: 1px solid #c4eadf; color: var(--mint-text); }
+.tools { display: grid; justify-items: center; gap: 4px; background: #fff; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
+.tools small { color: var(--sub); font-size: 11px; }
+.tools b { font-size: 22px; }
+.tools button { background: var(--soft); border-radius: 999px; padding: 5px 12px; font-size: 12px; }
+.submit { display: flex; justify-content: center; padding: 14px 0 28px; }
+
+/* 약속 맞추기: 사람 이름 + 고른 것 / 보기 */
+.meet { min-height: 330px; display: grid; align-content: center; gap: 30px; padding: 20px 30px 40px; }
+.meet h2 { margin: 0; }
+.chips { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
+.chips span, .chips button { min-width: 84px; padding: 18px 20px; border-radius: 12px; background: var(--soft); border: 1px solid var(--line); font-size: 20px; font-weight: 700; text-align: center; color: #26282c; }
+.chips button:hover, .chips button.on { background: var(--mint-bg); border-color: #c4eadf; color: var(--mint-text); }
+.meet-row p { white-space: normal; }
+.meet-row u { text-decoration: none; font-weight: 700; color: var(--mint-text); margin-right: 4px; }
+.trials.rot { grid-template-columns: repeat(auto-fill, minmax(470px, 1fr)); }
+.trial figure { margin: 0; display: grid; justify-items: center; gap: 2px; color: var(--sub); font-size: 11px; }
+
+/* 라운드 설명 왼쪽의 예시 그림 */
+.ex { display: grid; gap: 6px; }
+.ex > div { display: flex; align-items: center; gap: 8px; padding: 4px 10px; border-radius: 10px; background: var(--soft); font-size: 12px; color: var(--sub); }
+.ex em { font-style: normal; font-size: 18px; font-weight: 700; color: var(--mint-text); min-width: 26px; text-align: center; white-space: nowrap; }
+.ex .figure.small { width: 46px; height: 46px; }
+.ex .figure.small b { font-size: 28px; }
+.ex .sum { background: var(--mint-bg); }
+.meet-ex > div { padding: 10px 12px; }
+.meet-ex b { min-width: 34px; color: #3d4047; }
+.meet-ex span { padding: 4px 10px; border-radius: 8px; background: #fff; border: 1px solid var(--line); font-weight: 700; color: #3d4047; }
+.meet-ex span.hit { background: var(--mint); border-color: var(--mint); color: #fff; }
+
+/* 가위바위보: 나 · 두 손 · 상대, 아래에 손 버튼 */
+.rps, .tap { min-height: 380px; display: grid; align-content: center; justify-items: center; gap: 22px; padding: 20px 30px 36px; }
+.rps h2, .tap h2 { margin: 0; }
+.table { display: flex; align-items: center; gap: 16px; }
+.table b { display: grid; place-items: center; width: 84px; height: 84px; border-radius: 50%; background: var(--soft); border: 4px solid var(--line); color: var(--sub); font-size: 16px; }
+.table b.on { background: var(--mint-bg); border-color: var(--mint); color: var(--mint-text); }
+.table i { display: grid; place-items: center; width: 96px; height: 112px; border-radius: 14px; background: var(--mint-bg); border: 1px solid #c4eadf; font-style: normal; font-size: 52px; }
+.table i.ask { background: #d9dce1; border-color: #c9cdd3; color: #fff; font-weight: 800; }
+.table i:empty { background: none; border-color: transparent; }
+.table.small { gap: 6px; }
+.table.small b { width: 38px; height: 38px; border-width: 2px; font-size: 11px; }
+.table.small i { width: 38px; height: 44px; border-radius: 8px; font-size: 22px; }
+.rps-ex { flex-wrap: wrap; }
+.rps-ex b, .tap-ex .sum b { color: var(--mint-text); }
+.hands { display: flex; gap: 10px; }
+.hands button { display: grid; justify-items: center; gap: 6px; width: 74px; padding: 10px 0; border-radius: 12px; background: var(--soft); border: 1px solid var(--line); color: var(--sub); font-size: 13px; }
+.hands button.on, .hands button:hover { background: var(--mint-bg); border-color: #c4eadf; color: var(--mint-text); }
+
+/* 숫자 누르기: 3×3 숫자판, 규칙 두 가지, 진행 점 */
+.tap h2.ok { color: var(--mint-text); }
+.tap h2.fail { color: var(--red); }
+.pad { display: grid; grid-template-columns: repeat(3, 76px); gap: 16px; }
+.pad button { height: 76px; border-radius: 12px; background: var(--soft); border: 1px solid #d5d8dd; box-shadow: 0 2px 0 #d5d8dd; font-size: 30px; font-weight: 700; color: #3d4047; }
+.pad button.on { background: #3d4047; border-color: #3d4047; color: #fff; }
+.pad button:disabled { cursor: default; }
+.pad.faded button { color: #c3c7cd; background: #fff; box-shadow: none; border-color: var(--line); }
+.pad.small { grid-template-columns: repeat(3, 34px); gap: 6px; justify-content: center; padding: 8px 0; }
+.pad.small button { height: 34px; border-radius: 6px; font-size: 15px; box-shadow: none; }
+.rules { display: flex; gap: 10px; }
+.rules span { display: flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 10px; background: var(--mint-bg); border: 1px solid #c4eadf; color: var(--mint-text); font-size: 13px; font-weight: 700; }
+.rules b { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 7px; background: #fff; border: 1.5px solid var(--mint); }
+.dots { display: flex; gap: 8px; padding: 10px 22px; border: 1px solid var(--line); border-radius: 999px; }
+.dots i { width: 10px; height: 10px; border-radius: 50%; background: #d5d8dd; }
+.dots i.on { background: var(--mint-text); }
+.tap-ex .rules { flex-direction: column; background: none; padding: 0; }
+.tap-ex > .pad { background: none; }
+.cell.wide { width: 190px; }
+.ex > .pad.small { display: grid; }
