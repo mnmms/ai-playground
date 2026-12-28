@@ -125,7 +125,7 @@ export function Records({ games, onExit }: { games: Game[]; onExit: () => void }
 // 가로: 날짜 축 (사용자 2026-12-25), 세로: 0 ~ max
 // of = 판 하나를 세로 값으로, max = 세로 축 끝, show = 말풍선에 쓸 값 글자 (정답률 · 반응 시간이 같은 그림을 쓴다)
 function Trend({ lines, label, of = rateOf, max = 100, show = (v) => `${v}%` }: { lines: (Game & { list: Attempt[] })[]; label: string; of?: (a: Attempt) => number; max?: number; show?: (v: number) => string }) {
-  const W = 700, H = 230, L = 40, R = 560, T = 20, B = 196 // 오른쪽 140px은 선 끝 이름표 자리, 아래 34px은 날짜 자리
+  const W = 540, H = 230, L = 40, R = 400, T = 20, B = 196 // 그림 폭을 칸 폭과 비슷하게 잡아 글씨가 줄어들지 않게 한다. 오른쪽 140px은 선 끝 이름표 자리, 아래 34px은 날짜 자리
   const ts = lines.flatMap((g) => g.list.map((a) => new Date(a.at).getTime()))
   const t0 = Math.min(...ts), t1 = Math.max(...ts)
   const x = (iso: string) => (t1 > t0 ? L + ((new Date(iso).getTime() - t0) / (t1 - t0)) * (R - L) : (L + R) / 2)
