@@ -1,8 +1,0 @@
-# 얼굴과 목소리가 담긴 파일
-recordings/
-*.webm
-*.mp4
-*.mov
-*.m4a
-*.mp3
-!demo/*
