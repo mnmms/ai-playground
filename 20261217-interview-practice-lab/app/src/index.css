@@ -167,7 +167,10 @@ kbd.wide { width: 100%; }
 .strip b { display: block; font: 800 40px 'Segoe UI', sans-serif; }
 .strip span { color: var(--sub); font-size: 14px; font-weight: 600; }
 .strip .hl b { color: var(--btn); }
-.cols { display: grid; grid-template-columns: 1.5fr 1fr; gap: 30px; margin-bottom: 26px; }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; margin-bottom: 26px; }
+/* 과제를 바꿔도 판 높이가 달라지지 않게 칸마다 가장 큰 경우의 높이를 잡아 둔다 (사용자 2026-12-28) */
+.cols > div { min-height: 215px; }
+.cols + .cols > div { min-height: 345px; }
 .trend { width: 100%; height: auto; }
 .trend line { stroke: #eceef0; }
 .trend text { font-size: 12px; fill: #8a8f96; }
@@ -327,9 +330,9 @@ kbd.wide { width: 100%; }
 /* 결과 화면의 문제 칸 묶음. 기록 화면의 .strip(요약 숫자 띠)과 이름이 겹쳐 따로 둔다 */
 .cells { display: flex; flex-wrap: wrap; gap: 8px; }
 
-/* 내 연습 기록: 과제 고르는 줄, 요약 띠의 "처음 → 최근" 화살표 */
+/* 내 연습 기록: 과제 고르는 줄 */
 .picks { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
 .picks button { padding: 8px 14px; border-radius: 999px; background: var(--soft); border: 1px solid var(--line); color: #3d4047; font-size: 13px; font-weight: 600; }
 .picks button.on { background: var(--mint-bg); border-color: var(--mint); color: var(--mint-text); }
 .picks small { margin-left: 6px; color: var(--sub); font-weight: 600; }
-.strip b i { font-style: normal; font-size: 24px; margin: 0 8px; color: var(--sub); vertical-align: middle; }
+.cols h3 ~ h3 { margin-top: 22px; }

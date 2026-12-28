@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { type Attempt, loadAttempts, removeAttempt } from './history'
-import { avgMsOf, changeOf, groupBy, noAnswerOf, rateOf, summarize } from './stats'
+import { avgMsOf, groupBy, noAnswerOf, rateOf, summarize } from './stats'
 
 // 내 연습 기록 대시보드 (사용자 2026-12-25: 시안 D1 "한 화면", 그래프는 라이브러리 없이 직접).
-// 위에서부터 요약 숫자 → 정답률 추이 선 + 약한 곳 막대 → 판 목록 + 확신도별 정답률.
+// 위에서부터 과제 고르기 → 요약 숫자 → 정답률 추이 + 반응 시간 추이 → 판 목록 + 약한 곳(위치 기억하기는 확신도별 정답률도).
 // 새로 저장하는 것은 없고, 게임이 끝날 때 남긴 기록을 읽기만 한다. [Web API: localStorage]
 type Game = { id: string; name: string }
 const COLOR: Record<string, string> = { nback: '#00a37a', hide: '#6b74c4' } // 과제마다 선 · 점 색
@@ -20,8 +20,8 @@ export function Records({ games, onExit }: { games: Game[]; onExit: () => void }
   const latest = byGame.flatMap((g) => g.list).sort((a, b) => b.at.localeCompare(a.at))[0]?.game ?? games[0].id
   const [pick, setPick] = useState(latest)
   const all = byGame.find((g) => g.id === pick)!.list
-  const change = changeOf(all)
-  const sec = (ms: number | null) => (ms === null ? '-' : `${(ms / 1000).toFixed(1)}초`)
+  const picked = byGame.find((g) => g.id === pick)!
+  const timed = all.filter((a) => avgMsOf(a) !== null) // 반응 시간은 문항 기록이 있는 판만
   const sum = summarize(all)
   // 문항 기록(items)은 2026-12-25부터라 예전 판은 약한 곳 · 확신도 계산에서 저절로 빠진다
   const items = all.flatMap((a) => a.items ?? [])
@@ -42,37 +42,21 @@ export function Records({ games, onExit }: { games: Game[]; onExit: () => void }
         {byGame.map((g) => <button key={g.id} className={g.id === pick ? 'on' : ''} onClick={() => setPick(g.id)}>{g.name}<small>{g.list.length}</small></button>)}
       </div>
 
-      {/* 처음 몇 판과 최근 몇 판을 나란히 놓아 나아졌는지 숫자로 바로 보이게 */}
       <div className="strip">
-        <div><b>{sum.count}</b><span>연습한 판 · {sum.days}일</span></div>
-        <div><b>{sum.rate === null ? '-' : `${sum.rate}%`}</b><span>전체 정답률</span></div>
-        <div className="hl"><b>{change ? <>{change.first.rate}<i>→</i>{change.last.rate}%</> : '-'}</b><span>{change ? `정답률 · 처음 ${change.n}판 → 최근 ${change.n}판` : '정답률 변화 · 두 판부터 보여요'}</span></div>
-        <div className="hl"><b>{change && change.first.ms !== null ? <>{sec(change.first.ms).slice(0, -1)}<i>→</i>{sec(change.last.ms)}</> : '-'}</b><span>반응 시간 · 처음 → 최근</span></div>
+        <div><b>{sum.count}</b><span>연습한 판</span></div>
+        <div><b>{sum.days}</b><span>연습한 날</span></div>
+        <div><b>{sum.last7}</b><span>최근 7일</span></div>
+        <div className="hl"><b>{sum.rate === null ? '-' : `${sum.rate}%`}</b><span>정답률</span></div>
       </div>
 
       <div className="cols">
         <div>
           <h3>정답률 추이</h3>
-          {all.length === 0 ? <p className="none">아직 기록이 없어요.</p> : <Trend lines={byGame.filter((g) => g.id === pick)} />}
+          {all.length === 0 ? <p className="none">아직 기록이 없어요.</p> : <Trend label="정답률 추이" lines={[picked]} />}
         </div>
         <div>
-          <h3>어디가 약한지</h3>
-          {items.length === 0 ? <p className="none">새로 하는 판부터 문항 종류별로 모여요.</p> : (
-            <div className="weak">
-              {Object.keys(kinds).sort().map((k) => {
-                const label = labelOf(k)
-                const r = Math.round((kinds[k].ok / kinds[k].total) * 100)
-                return (
-                  <div key={k} className={r < WEAK ? 'bad' : ''}>
-                    <span>{label}</span>
-                    {/* 막대 길이 = 정답률. CSS 너비로만 그린다 [CSS] */}
-                    <div className="t"><i style={{ width: `${r}%` }} /></div>
-                    <b>{r}%</b>
-                  </div>
-                )
-              })}
-            </div>
-          )}
+          <h3>반응 시간 추이 (초)</h3>
+          {timed.length === 0 ? <p className="none">새로 하는 판부터 그려져요.</p> : <Trend label="반응 시간 추이" lines={[{ ...picked, list: timed }]} of={(a) => avgMsOf(a)! / 1000} max={Math.ceil(Math.max(...timed.map((a) => avgMsOf(a)! / 1000)))} show={(v) => `${v.toFixed(1)}초`} />}
         </div>
       </div>
 
@@ -103,14 +87,33 @@ export function Records({ games, onExit }: { games: Game[]; onExit: () => void }
           )}
         </div>
         <div>
-          <h3>확신도별 정답률 (위치 기억)</h3>
-          {Object.keys(sure).length === 0 ? <p className="none">위치 기억하기를 하면 모여요.</p> : (
+          <h3>어디가 약한지</h3>
+          {items.length === 0 ? <p className="none">새로 하는 판부터 문항 종류별로 모여요.</p> : (
+            <div className="weak">
+              {Object.keys(kinds).sort().map((k) => {
+                const label = labelOf(k)
+                const r = Math.round((kinds[k].ok / kinds[k].total) * 100)
+                return (
+                  <div key={k} className={r < WEAK ? 'bad' : ''}>
+                    <span>{label}</span>
+                    {/* 막대 길이 = 정답률. CSS 너비로만 그린다 [CSS] */}
+                    <div className="t"><i style={{ width: `${r}%` }} /></div>
+                    <b>{r}%</b>
+                  </div>
+                )
+              })}
+            </div>
+          )}
+          {pick === 'hide' && Object.keys(sure).length > 0 && (
+            <>
+              <h3>확신도별 정답률</h3>
             <div className="sure">
               {['1', '2', '3', '4'].map((k) => {
                 const r = sure[k] ? Math.round((sure[k].ok / sure[k].total) * 100) : 0
                 return <div key={k}><b>{sure[k] ? `${r}%` : ''}</b><i style={{ height: `calc((100% - 44px) * ${r / 100})` }} />{/* 위 % 글자 · 아래 번호 자리(44px)를 빼고 높이를 나눈다 [CSS: calc] */}<span>{k}</span></div>
               })}
             </div>
+            </>
           )}
         </div>
       </div>
@@ -119,8 +122,9 @@ export function Records({ games, onExit }: { games: Game[]; onExit: () => void }
 }
 
 // 과제마다 판 순서대로 정답률을 잇는 선. 라이브러리 없이 SVG polyline으로 그린다 [SVG]
-// 가로: 날짜 축 (모든 과제가 같은 시간 축을 쓴다, 사용자 2026-12-25), 세로: 0 ~ 100%
-function Trend({ lines }: { lines: (Game & { list: Attempt[] })[] }) {
+// 가로: 날짜 축 (사용자 2026-12-25), 세로: 0 ~ max
+// of = 판 하나를 세로 값으로, max = 세로 축 끝, show = 말풍선에 쓸 값 글자 (정답률 · 반응 시간이 같은 그림을 쓴다)
+function Trend({ lines, label, of = rateOf, max = 100, show = (v) => `${v}%` }: { lines: (Game & { list: Attempt[] })[]; label: string; of?: (a: Attempt) => number; max?: number; show?: (v: number) => string }) {
   const W = 700, H = 230, L = 40, R = 560, T = 20, B = 196 // 오른쪽 140px은 선 끝 이름표 자리, 아래 34px은 날짜 자리
   const ts = lines.flatMap((g) => g.list.map((a) => new Date(a.at).getTime()))
   const t0 = Math.min(...ts), t1 = Math.max(...ts)
@@ -133,19 +137,19 @@ function Trend({ lines }: { lines: (Game & { list: Attempt[] })[] }) {
     if (ticks.at(-1)?.label === label || (ticks.length && x(a.at) - ticks.at(-1)!.x < 44)) continue
     ticks.push({ x: x(a.at), label })
   }
-  const y = (rate: number) => B - (rate / 100) * (B - T)
+  const y = (v: number) => B - (v / max) * (B - T)
   // 마우스를 올린(또는 Tab으로 고른) 점: 그 판의 날짜 · 맞힌 수 · 정답률을 말풍선으로 (사용자 2026-12-28) [React: useState]
   const [hover, setHover] = useState<{ x: number; y: number; name: string; color: string; a: Attempt } | null>(null)
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="trend" role="img" aria-label="과제별 정답률 추이">
-      {[0, 50, 100].map((r) => (
+    <svg viewBox={`0 0 ${W} ${H}`} className="trend" role="img" aria-label={label}>
+      {[0, max / 2, max].map((r) => (
         <g key={r}><line x1={L} x2={R} y1={y(r)} y2={y(r)} /><text x={L - 8} y={y(r) + 4} textAnchor="end">{r}</text></g>
       ))}
       {ticks.map((t) => <text key={t.label} x={t.x} y={B + 22} textAnchor="middle">{t.label}</text>)}
       {(() => {
         const drawn = lines.filter((g) => g.list.length).map((g) => {
           const list = [...g.list].sort((p, q) => p.at.localeCompare(q.at))
-          return { g, list, pts: list.map((a) => [x(a.at), y(rateOf(a))]) }
+          return { g, list, pts: list.map((a) => [x(a.at), y(of(a))]) }
         })
         // 선 끝 오른쪽 이름표가 서로 겹치지 않게 위에서부터 16px 이상 띄운다 (끝 점이 가까운 과제가 있어서)
         const tags = drawn.map((d) => d.pts.at(-1)![1] + 5).sort((a, b) => a - b)
@@ -166,7 +170,7 @@ function Trend({ lines }: { lines: (Game & { list: Attempt[] })[] }) {
       {/* 점마다 보이지 않는 넓은 원을 깔아 마우스가 잘 걸리게 한다. 꾸밈은 index.css 대신 style로 (다른 작업이 그 파일을 고치는 중이고, .trend circle · text 규칙보다 앞서야 해서) [SVG] */}
       {lines.filter((g) => g.list.length).map((g) =>
         [...g.list].sort((p, q) => p.at.localeCompare(q.at)).map((a) => {
-          const px = x(a.at), py = y(rateOf(a))
+          const px = x(a.at), py = y(of(a))
           const show = () => setHover({ x: px, y: py, name: g.name, color: colorOf(g.id), a })
           return <circle key={g.id + a.at} cx={px} cy={py} r={11} style={{ fill: 'transparent', outline: 'none' }} tabIndex={0} aria-label={`${g.name} ${new Date(a.at).toLocaleString('ko-KR')} ${a.correct}/${a.total}`}
             onMouseEnter={show} onFocus={show} onMouseLeave={() => setHover(null)} onBlur={() => setHover(null)} />
@@ -183,7 +187,7 @@ function Trend({ lines }: { lines: (Game & { list: Attempt[] })[] }) {
             <circle cx={hover.x} cy={hover.y} r={7} style={{ fill: hover.color, stroke: '#fff', strokeWidth: 3 }} />
             <rect x={bx} y={by} width={w} height={h} rx={10} fill="#26282c" opacity={0.92} />
             <text x={bx + 12} y={by + 20} style={{ fill: '#fff', fontSize: 13, fontWeight: 700 }}>{hover.name}</text>
-            <text x={bx + 12} y={by + 38} style={{ fill: '#d6d9de', fontSize: 12 }}>{when} · {hover.a.correct} / {hover.a.total} · {rateOf(hover.a)}%</text>
+            <text x={bx + 12} y={by + 38} style={{ fill: '#d6d9de', fontSize: 12 }}>{when} · {hover.a.correct} / {hover.a.total} · {show(of(hover.a))}</text>
           </g>
         )
       })()}

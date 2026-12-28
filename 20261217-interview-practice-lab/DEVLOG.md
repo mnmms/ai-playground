@@ -180,10 +180,11 @@
 | 화면마다 주소 (`#/records`, `#/nback` …) | [Web API: location.hash, hashchange] | 뒤로 가기 · 새로 고침 · 바로 열기가 되게. 라이브러리 없이 주소 뒤 `#` 부분만 씀 | `app/src/App.tsx` |
 | 과제 3열, 파비콘 교체 | [CSS: grid] [SVG] | 사용자 요청 | `app/src/index.css` `.tiles`, `app/public/favicon.svg` |
 | 기록을 과제 하나씩 보기 | [React: useState] | 과제 9개의 선이 한 그래프에 겹쳐 변화를 읽을 수 없었음 | `app/src/games/Records.tsx` `pick` |
-| 처음 몇 판 → 최근 몇 판 비교 | [JS] | 나아졌는지를 정답률 · 반응 시간 숫자로 바로 보이게 | `app/src/games/stats.ts` `changeOf` |
+| 반응 시간 추이 그래프 | [SVG] | 변화는 숫자 비교가 아니라 그래프로 본다 (사용자). 정답률 추이와 같은 그림을 값만 바꿔 씀 | `app/src/games/Records.tsx` `Trend` |
+| 칸마다 최소 높이 | [CSS: min-height] | 과제를 바꿀 때 판 높이가 달라지지 않게 (사용자) | `app/src/index.css` `.cols > div` |
 
-- 확인: `npm test` 22개 통과, 확인용 기록을 임시 브라우저에만 넣어 화면 확인 (사용자의 실제 기록으로 본 것은 아님)
-- Claude가 혼자 정한 것: 주소를 `#` 방식으로 (라우터 라이브러리를 넣지 않음), 비교 판 수 최대 3판, 파비콘 그림
+- 확인: `npm test` 21개 통과, 확인용 기록을 임시 브라우저에만 넣어 화면 확인 (사용자의 실제 기록으로 본 것은 아님)
+- Claude가 혼자 정한 것: 주소를 `#` 방식으로 (라우터 라이브러리를 넣지 않음), 파비콘 그림. 처음 → 최근 숫자 비교를 넣었다가 사용자 말로 뺌
 
 ### 다음
 

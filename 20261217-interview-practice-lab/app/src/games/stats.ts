@@ -32,18 +32,6 @@ export function summarize(attempts: Attempt[], now = new Date()) {
   }
 }
 
-// 처음과 최근을 견준다: 시간순으로 앞 n판과 뒤 n판(n은 최대 3, 서로 겹치지 않게)의 정답률(%) · 평균 반응 시간(ms). 2판보다 적으면 null
-export function changeOf(attempts: Attempt[]) {
-  const list = [...attempts].sort((a, b) => a.at.localeCompare(b.at))
-  const n = Math.min(3, Math.floor(list.length / 2))
-  if (n === 0) return null
-  const of = (part: Attempt[]) => {
-    const ms = part.map(avgMsOf).filter((v): v is number => v !== null)
-    return { rate: summarize(part).rate ?? 0, ms: ms.length ? Math.round(ms.reduce((s, v) => s + v, 0) / ms.length) : null }
-  }
-  return { n, first: of(list.slice(0, n)), last: of(list.slice(-n)) }
-}
-
 // 판 하나의 평균 반응 시간(ms). 문항 기록이 없는 예전 판은 null
 export const avgMsOf = (a: Attempt) => (a.items ? groupBy(a.items, () => 'all').all?.avgMs ?? null : null)
 
