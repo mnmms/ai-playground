@@ -42,7 +42,7 @@ button:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
 .home { padding: 30px 34px; height: 560px; } /* 과제 수와 상관없이 첫 화면 판 높이를 고정 (사용자 2026-12-25). 넘치면 판 안에서 스크롤 */
 .home .tiles { max-height: 460px; overflow-y: auto; }
 .home h1 { margin: 0 0 22px; font-size: 22px; }
-.tiles { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); }
+.tiles { display: grid; gap: 14px; grid-template-columns: repeat(3, 1fr); } /* 과제는 3열 (사용자 2026-12-28) */
 .tile { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 12px; text-align: left; background: #f3faf7; border: 1px solid #d9efe7; border-radius: 16px; padding: 18px; color: inherit; }
 .tile b { font-size: 16px; }
 .tile span { color: var(--sub); font-size: 13px; }
@@ -326,3 +326,10 @@ kbd.wide { width: 100%; }
 .road-ex > div { padding: 8px 10px; }
 /* 결과 화면의 문제 칸 묶음. 기록 화면의 .strip(요약 숫자 띠)과 이름이 겹쳐 따로 둔다 */
 .cells { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* 내 연습 기록: 과제 고르는 줄, 요약 띠의 "처음 → 최근" 화살표 */
+.picks { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
+.picks button { padding: 8px 14px; border-radius: 999px; background: var(--soft); border: 1px solid var(--line); color: #3d4047; font-size: 13px; font-weight: 600; }
+.picks button.on { background: var(--mint-bg); border-color: var(--mint); color: var(--mint-text); }
+.picks small { margin-left: 6px; color: var(--sub); font-weight: 600; }
+.strip b i { font-style: normal; font-size: 24px; margin: 0 8px; color: var(--sub); vertical-align: middle; }

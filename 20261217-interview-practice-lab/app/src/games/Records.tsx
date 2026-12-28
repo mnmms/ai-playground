@@ -1,24 +1,27 @@
 import { useState } from 'react'
 import { type Attempt, loadAttempts, removeAttempt } from './history'
-import { avgMsOf, groupBy, noAnswerOf, rateOf, summarize } from './stats'
+import { avgMsOf, changeOf, groupBy, noAnswerOf, rateOf, summarize } from './stats'
 
 // 내 연습 기록 대시보드 (사용자 2026-12-25: 시안 D1 "한 화면", 그래프는 라이브러리 없이 직접).
 // 위에서부터 요약 숫자 → 정답률 추이 선 + 약한 곳 막대 → 판 목록 + 확신도별 정답률.
 // 새로 저장하는 것은 없고, 게임이 끝날 때 남긴 기록을 읽기만 한다. [Web API: localStorage]
 type Game = { id: string; name: string }
 const COLOR: Record<string, string> = { nback: '#00a37a', hide: '#6b74c4' } // 과제마다 선 · 점 색
-// 문항 종류(history.ts의 kind)를 화면 이름으로. 이 순서대로 막대를 늘어놓는다
-const KINDS: [string, string][] = [
-  ['r1-none', '라운드 1 · 다름'], ['r1-two', '라운드 1 · 2번째 전'],
-  ['r2-none', '라운드 2 · 다름'], ['r2-two', '라운드 2 · 2번째 전'], ['r2-three', '라운드 2 · 3번째 전'],
-  ['found', '위치 · 찾음'], ['missed', '위치 · 못 찾음'],
-]
+const colorOf = (id: string) => COLOR[id] ?? '#00a37a'
+// 문항 종류(과제마다 남기는 kind)를 화면 이름으로. "r2-three" → "라운드 2 · 3번째 전"처럼 조각마다 바꾼다
+const PART: Record<string, string> = { none: '다름', two: '2번째 전', three: '3번째 전', me: '내 손', them: '상대 손', found: '찾음', missed: '못 찾음', first: '앞 절반', second: '뒤 절반' }
+const labelOf = (kind: string) => kind.split('-').map((s) => PART[s] ?? s.replace(/^r(\d)$/, '라운드 $1').replace(/^cars(\d)$/, '탈것 $1대').replace(/^diff(\d)$/, '차이 $1개')).join(' · ')
 const WEAK = 60 // 이 정답률(%) 밑이면 약한 곳으로 빨갛게
 
 export function Records({ games, onExit }: { games: Game[]; onExit: () => void }) {
   const [, redraw] = useState(0) // 기록을 지운 뒤 다시 읽게 한다 [React: useState]
   const byGame = games.map((g) => ({ ...g, list: loadAttempts(g.id) }))
-  const all = byGame.flatMap((g) => g.list)
+  // 과제를 하나 골라 그 과제의 기록만 본다 (선이 여러 개 겹치면 변화를 읽을 수 없어서). 처음에는 가장 최근에 한 과제
+  const latest = byGame.flatMap((g) => g.list).sort((a, b) => b.at.localeCompare(a.at))[0]?.game ?? games[0].id
+  const [pick, setPick] = useState(latest)
+  const all = byGame.find((g) => g.id === pick)!.list
+  const change = changeOf(all)
+  const sec = (ms: number | null) => (ms === null ? '-' : `${(ms / 1000).toFixed(1)}초`)
   const sum = summarize(all)
   // 문항 기록(items)은 2026-12-25부터라 예전 판은 약한 곳 · 확신도 계산에서 저절로 빠진다
   const items = all.flatMap((a) => a.items ?? [])
@@ -35,23 +38,29 @@ export function Records({ games, onExit }: { games: Game[]; onExit: () => void }
     <section className="panel dash">
       <header><h2>내 연습 기록</h2><button className="btn ghost" onClick={onExit}>목록</button></header>
 
+      <div className="picks">
+        {byGame.map((g) => <button key={g.id} className={g.id === pick ? 'on' : ''} onClick={() => setPick(g.id)}>{g.name}<small>{g.list.length}</small></button>)}
+      </div>
+
+      {/* 처음 몇 판과 최근 몇 판을 나란히 놓아 나아졌는지 숫자로 바로 보이게 */}
       <div className="strip">
-        <div><b>{sum.count}</b><span>연습한 판</span></div>
-        <div><b>{sum.days}</b><span>연습한 날</span></div>
-        <div><b>{sum.last7}</b><span>최근 7일</span></div>
-        <div className="hl"><b>{sum.rate === null ? '-' : `${sum.rate}%`}</b><span>전체 정답률</span></div>
+        <div><b>{sum.count}</b><span>연습한 판 · {sum.days}일</span></div>
+        <div><b>{sum.rate === null ? '-' : `${sum.rate}%`}</b><span>전체 정답률</span></div>
+        <div className="hl"><b>{change ? <>{change.first.rate}<i>→</i>{change.last.rate}%</> : '-'}</b><span>{change ? `정답률 · 처음 ${change.n}판 → 최근 ${change.n}판` : '정답률 변화 · 두 판부터 보여요'}</span></div>
+        <div className="hl"><b>{change && change.first.ms !== null ? <>{sec(change.first.ms).slice(0, -1)}<i>→</i>{sec(change.last.ms)}</> : '-'}</b><span>반응 시간 · 처음 → 최근</span></div>
       </div>
 
       <div className="cols">
         <div>
           <h3>정답률 추이</h3>
-          {all.length === 0 ? <p className="none">아직 기록이 없어요.</p> : <Trend lines={byGame} />}
+          {all.length === 0 ? <p className="none">아직 기록이 없어요.</p> : <Trend lines={byGame.filter((g) => g.id === pick)} />}
         </div>
         <div>
           <h3>어디가 약한지</h3>
           {items.length === 0 ? <p className="none">새로 하는 판부터 문항 종류별로 모여요.</p> : (
             <div className="weak">
-              {KINDS.filter(([k]) => kinds[k]).map(([k, label]) => {
+              {Object.keys(kinds).sort().map((k) => {
+                const label = labelOf(k)
                 const r = Math.round((kinds[k].ok / kinds[k].total) * 100)
                 return (
                   <div key={k} className={r < WEAK ? 'bad' : ''}>
@@ -79,7 +88,7 @@ export function Records({ games, onExit }: { games: Game[]; onExit: () => void }
                   const miss = noAnswerOf(a)
                   return (
                     <tr key={a.game + a.at}>
-                      <td><i className="dot" style={{ background: COLOR[a.game] }} />{nameOf(a.game)}</td>
+                      <td><i className="dot" style={{ background: colorOf(a.game) }} />{nameOf(a.game)}</td>
                       <td>{new Date(a.at).toLocaleString('ko-KR', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' })}</td>
                       <td>{a.correct} / {a.total}</td>
                       <td>{ms === null ? '-' : `${(ms / 1000).toFixed(1)}초`}</td>
@@ -145,7 +154,7 @@ function Trend({ lines }: { lines: (Game & { list: Attempt[] })[] }) {
         return drawn.map((d) => {
           const [lx, ly] = d.pts.at(-1)!
           return (
-            <g key={d.g.id} style={{ color: COLOR[d.g.id] }}>
+            <g key={d.g.id} style={{ color: colorOf(d.g.id) }}>
               <polyline points={d.pts.map((p) => p.join(',')).join(' ')} />
               <circle cx={lx} cy={ly} r={6} />
               {/* 선 끝에 과제 이름을 붙여 범례 줄 없이 어느 선인지 보이게 */}
@@ -158,7 +167,7 @@ function Trend({ lines }: { lines: (Game & { list: Attempt[] })[] }) {
       {lines.filter((g) => g.list.length).map((g) =>
         [...g.list].sort((p, q) => p.at.localeCompare(q.at)).map((a) => {
           const px = x(a.at), py = y(rateOf(a))
-          const show = () => setHover({ x: px, y: py, name: g.name, color: COLOR[g.id], a })
+          const show = () => setHover({ x: px, y: py, name: g.name, color: colorOf(g.id), a })
           return <circle key={g.id + a.at} cx={px} cy={py} r={11} style={{ fill: 'transparent', outline: 'none' }} tabIndex={0} aria-label={`${g.name} ${new Date(a.at).toLocaleString('ko-KR')} ${a.correct}/${a.total}`}
             onMouseEnter={show} onFocus={show} onMouseLeave={() => setHover(null)} onBlur={() => setHover(null)} />
         }),

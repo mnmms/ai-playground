@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { avgMsOf, groupBy, noAnswerOf, rateOf, summarize } from './stats'
+import { avgMsOf, changeOf, groupBy, noAnswerOf, rateOf, summarize } from './stats'
 
 const items = [
   { kind: 'a', ok: true, ms: 400 },
@@ -34,4 +34,11 @@ test('판 하나: 정답률(%) 반올림, 무응답 수는 문항 기록이 있�
   expect(rateOf({ ...a, total: 0 })).toBe(0)
   expect(noAnswerOf(a)).toBe(1)
   expect(noAnswerOf({ ...a, items: undefined })).toBeNull()
+})
+
+test('처음과 최근: 앞 · 뒤 판을 겹치지 않게 견주고, 2판보다 적으면 없음', () => {
+  const at = (d: number, correct: number, ms: number) => ({ game: 'g', at: `2026-12-0${d}T00:00:00Z`, correct, total: 10, items: [{ kind: 'k', ok: true, ms }] })
+  expect(changeOf([at(1, 5, 900)])).toBeNull()
+  // 순서가 섞여 들어와도 시간순으로 본다. 5판이면 앞 2판 · 뒤 2판
+  expect(changeOf([at(5, 9, 500), at(1, 4, 1000), at(2, 6, 800), at(3, 7, 700), at(4, 9, 500)])).toEqual({ n: 2, first: { rate: 50, ms: 900 }, last: { rate: 90, ms: 500 } })
 })
