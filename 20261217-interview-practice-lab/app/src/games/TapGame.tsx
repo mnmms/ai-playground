@@ -188,7 +188,7 @@ function Result({ done, onRetry, onExit }: { done: Done[]; onRetry: () => void; 
           <div key={round} className="result">
             <h3>라운드 {round} · {list.filter((d) => d.ok).length} / {list.length}{avg !== null && ` · 성공 평균 ${avg.toFixed(2)}초`}</h3>
             {/* 문제를 푼 순서대로. 라운드 2는 규칙과 눌러야 했던 순서를 같이 보여 준다 */}
-            <div className="strip">
+            <div className="cells">
               {list.map((d, i) => (
                 <div key={i} className={`cell wide ${d.ok ? 'ok' : 'bad'}`}>
                   <small>{i + 1}{d.board && ` · 두 번 ${d.board.twice.join(' ')} · 건너뛰기 ${d.board.skip.join(' ')}`}</small>

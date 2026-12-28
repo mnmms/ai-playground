@@ -280,3 +280,49 @@ kbd.wide { width: 100%; }
 .tap-ex > .pad { background: none; }
 .cell.wide { width: 190px; }
 .ex > .pad.small { display: grid; }
+
+/* 개수 비교하기: 왼쪽 · 오른쪽 상자에 낱말을 흩어 놓는다 */
+.count, .potion, .road { min-height: 380px; display: grid; align-content: center; justify-items: center; gap: 22px; padding: 26px 30px 30px; }
+.boxes { display: flex; gap: 26px; }
+.boxes button { position: relative; width: 300px; height: 260px; border-radius: 16px; background: var(--soft); border: 2px solid var(--line); overflow: hidden; color: #26282c; }
+.boxes button.on { background: var(--mint-bg); border-color: var(--mint); }
+.boxes button:disabled { cursor: default; }
+.boxes span { position: absolute; font-weight: 700; white-space: nowrap; }
+.boxes.small { gap: 8px; }
+.boxes.small button { width: 130px; height: 96px; border-radius: 10px; }
+.count-ex { padding: 8px !important; background: none !important; }
+.hands span { display: flex; align-items: center; gap: 8px; color: var(--sub); font-size: 13px; padding: 0 8px; }
+.ex b.red, .potion b.red { color: #d2495a; }
+.ex b.blue, .potion b.blue { color: #3f6fd8; }
+
+/* 약 만들기: 재료 카드 네 장, 약 두 가지, 결과의 재료 성질 막대 */
+.potion h2 { margin: 0; }
+.cards { display: flex; gap: 14px; }
+.cards i { display: grid; place-items: center; width: 96px; height: 120px; border-radius: 14px; background: #fff; border: 1px solid var(--line); box-shadow: 0 8px 20px rgb(40 44 52 / 10%); font-style: normal; font-size: 46px; }
+.cards.small { gap: 6px; padding: 8px 10px; }
+.cards.small i { width: 40px; height: 50px; border-radius: 8px; font-size: 22px; box-shadow: none; }
+.choice { display: flex; gap: 16px; }
+.choice button { width: 170px; padding: 16px 0; border-radius: 14px; font-weight: 700; font-size: 16px; color: #fff; border: 3px solid transparent; opacity: .92; }
+.choice .red { background: #d2495a; }
+.choice .blue { background: #3f6fd8; }
+.choice button.on { border-color: #26282c; opacity: 1; }
+.choice button:disabled { cursor: default; opacity: .35; }
+.choice button.made { opacity: 1; transform: scale(1.06); }
+.lean { display: grid; gap: 6px; max-width: 520px; margin-bottom: 8px; }
+.lean > div { display: grid; grid-template-columns: 34px 1fr 84px; align-items: center; gap: 10px; font-size: 13px; }
+.lean i { font-style: normal; font-size: 22px; }
+.lean span { height: 12px; border-radius: 999px; background: #3f6fd8; overflow: hidden; }
+.lean u { display: block; height: 100%; background: #d2495a; }
+
+/* 길 만들기: 가운데 칸에 울타리, 바깥 테두리에 탈것(화살표)과 손님(동그라미) */
+.board { display: grid; gap: 4px; }
+.board > * { width: 52px; height: 52px; display: grid; place-items: center; font-style: normal; font-size: 26px; }
+.board button { border-radius: 10px; background: var(--soft); border: 1px solid var(--line); color: #26282c; font-size: 30px; font-weight: 700; line-height: 1; }
+.board button:hover:not(:disabled) { background: var(--mint-bg); border-color: #c4eadf; }
+.board button:disabled { cursor: default; }
+.board.small { gap: 2px; flex: none; }
+.board.small > * { width: 20px; height: 20px; font-size: 12px; border-radius: 4px; }
+.board.small button { font-size: 13px; }
+.road-ex > div { padding: 8px 10px; }
+/* 결과 화면의 문제 칸 묶음. 기록 화면의 .strip(요약 숫자 띠)과 이름이 겹쳐 따로 둔다 */
+.cells { display: flex; flex-wrap: wrap; gap: 8px; }

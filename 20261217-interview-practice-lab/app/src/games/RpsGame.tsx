@@ -173,7 +173,7 @@ function Result({ played, onRetry, onExit }: { played: Played[]; onRetry: () => 
           <div key={round} className="result">
             <h3>라운드 {round} · {list.filter((t) => t.ok).length} / {list.length}{list.length > 0 && ` · 평균 ${(avg / 1000).toFixed(2)}초`}</h3>
             {/* 문제를 푼 순서대로. 칸마다 누구 입장이었는지 · 보인 손 · 정답 · 내 답 */}
-            <div className="strip">
+            <div className="cells">
               {list.map((t, i) => (
                 <div key={i} className={`cell ${t.ok ? 'ok' : 'bad'}`}>
                   <small>{WHO[t.side]} 입장 · 반대쪽 {FACE[t.shown]}</small>

@@ -5,17 +5,23 @@ import { Rotate } from './games/RotateGame'
 import { Meet } from './games/MeetGame'
 import { Rps } from './games/RpsGame'
 import { Tap } from './games/TapGame'
+import { Road } from './games/RoadGame'
+import { Potion } from './games/PotionGame'
+import { Count } from './games/CountGame'
 import { loadAttempts } from './games/history'
 import { Records } from './games/Records'
 
 // 첫 화면: 연습할 과제를 고른다. 과제가 늘면 이 목록에 한 줄씩 더한다.
-const GAMES = [{ id: 'nback', name: '도형 순서 기억하기', tag: '작업기억', ready: true }, { id: 'hide', name: '위치 기억하기', tag: '작업기억', ready: true }, { id: 'rotate', name: '도형 돌리기', tag: '공간능력', ready: true }, { id: 'meet', name: '약속 맞추기', tag: '작업기억', ready: true }, { id: 'rps', name: '가위바위보', tag: '인지능력', ready: true }, { id: 'tap', name: '숫자 누르기', tag: '인지제어', ready: true }]
+const GAMES = [{ id: 'nback', name: '도형 순서 기억하기', tag: '작업기억', ready: true }, { id: 'hide', name: '위치 기억하기', tag: '작업기억', ready: true }, { id: 'rotate', name: '도형 돌리기', tag: '공간능력', ready: true }, { id: 'meet', name: '약속 맞추기', tag: '작업기억', ready: true }, { id: 'rps', name: '가위바위보', tag: '인지능력', ready: true }, { id: 'tap', name: '숫자 누르기', tag: '인지제어', ready: true }, { id: 'road', name: '길 만들기', tag: '계획능력', ready: true }, { id: 'potion', name: '약 만들기', tag: '학습능력', ready: true }, { id: 'count', name: '개수 비교하기', tag: '인지능력', ready: true }]
 
 export default function App() {
   const [game, setGame] = useState<string | null>(null)
   if (game === 'nback') return <main><NBack onExit={() => setGame(null)} /></main>
   if (game === 'records') return <main><Records games={GAMES} onExit={() => setGame(null)} /></main>
   if (game === 'rotate') return <main><Rotate onExit={() => setGame(null)} /></main>
+  if (game === 'road') return <main><Road onExit={() => setGame(null)} /></main>
+  if (game === 'potion') return <main><Potion onExit={() => setGame(null)} /></main>
+  if (game === 'count') return <main><Count onExit={() => setGame(null)} /></main>
   if (game === 'rps') return <main><Rps onExit={() => setGame(null)} /></main>
   if (game === 'tap') return <main><Tap onExit={() => setGame(null)} /></main>
   if (game === 'meet') return <main><Meet onExit={() => setGame(null)} /></main>

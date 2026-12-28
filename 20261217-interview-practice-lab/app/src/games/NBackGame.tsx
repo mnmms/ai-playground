@@ -214,7 +214,7 @@ function Result({ results, onRetry, onExit }: { results: RoundResult[]; onRetry:
           <div key={r.round} className="result">
             <h3>라운드 {r.round} · {marks.filter(Boolean).length} / {marks.length}</h3>
             {/* 도형을 나온 순서대로 늘어놓아, 틀린 문항에서 2번째 · 3번째 전이 무엇이었는지 바로 보이게 한다 */}
-            <div className="strip">
+            <div className="cells">
               {r.seq.map((s, i) => {
                 const right = answerOf(r.seq, i, r.round)
                 const mine = r.responses[i]
