@@ -18,6 +18,7 @@
 | 2026-10-12 | [얼굴+목소리 놀이 (딥페이스·TTS)](20261012-face-voice-lab/) | 개발 | [실행 방법](20261012-face-voice-lab/README.md#실행-내-컴퓨터) |
 | 2026-10-19 | [모찌 카페 챗봇 (vLLM·MCP·음성)](20261019-mocci-cafe-chatbot/) | 개발 | [실행 방법](20261019-mocci-cafe-chatbot/README.md#실행-내-컴퓨터) |
 | 2026-12-14 | [숏폼 에이전트](20261214-shortform-agent/) | 개발 | 완료 (기록 전) |
+| 2027-01-02 | [few-shot 한글 폰트 생성 (MX-Font)](20270102-fewshot-font/) | 써 보기 | [실행 방법](20270102-fewshot-font/README.md#실행-내-컴퓨터) |
 
 전체 목록과 데모는 허브에서 `npm run playground`로 봅니다. 새 실험을 만들면 이 표에도 한 줄 추가합니다.
 - API 키는 그 폴더의 `.env`에만 두고, 키 이름만 `.env.example`에 적습니다. `.env`는 git에 올라가지 않습니다.

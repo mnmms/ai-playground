@@ -1,0 +1,15 @@
+[project]
+name = "fewshot-font"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+    "ipykernel>=7.4.0",
+    "jupyterlab>=4.7.0",
+    "matplotlib>=3.11.2",
+    "nbconvert>=7.18.0",
+    "numpy>=2.6.0",
+    "pillow>=13.0.0",
+    "pyyaml>=6.0.5",
+    "torch>=2.16.0",
+    "torchvision>=0.29.2",
+]
