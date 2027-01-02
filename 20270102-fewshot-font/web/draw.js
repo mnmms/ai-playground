@@ -64,7 +64,7 @@ function layoutLabel({ title, body, mark, size, titleHeavy, bodyHeavy, titleX, t
   const count = body.split("\n").filter(l => l.trim()).length;
   const widest = Math.max(0, ...Array.from({ length: count }, (_, i) => ctx.measureText(i + 1 + ". ").width));
   for (const raw of body.replace(/\s+$/, "").split("\n")) {
-    const head = !raw.trim() || mark === "none" ? "" : (mark === "dash" ? "-" : mark === "plain" ? ++n + "." : number(++n)) + " ";   // 빈 줄에는 안 붙인다
+    const head = !raw.trim() || mark === "none" ? "" : (mark === "dash" ? "-" : mark === "dot" ? "•" : mark === "plain" ? ++n + "." : number(++n)) + " ";   // 빈 줄에는 안 붙인다
     const indent = head && mark === "plain" ? widest : ctx.measureText(head).width;    // 숫자마다 폭이 달라서 가장 넓은 번호에 글 시작 위치를 맞춘다
     wrap(ctx, raw, W - left - right - indent).forEach((text, i) => {
       if (head && !i) items.push({ text: head, x: left, y: y + step * 0.79, px, heavy: bodyHeavy });
