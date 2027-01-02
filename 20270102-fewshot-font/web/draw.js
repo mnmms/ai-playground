@@ -1,0 +1,184 @@
+// 그리기 담당. 글귀와 달력 모두 여기서 그린다.
+// 미리보기, PNG, PDF가 전부 이 함수들을 쓰므로 화면에서 본 그대로 저장되고 인쇄된다.
+// 길이 단위: 라벨 가로를 900으로 본 값. 실제 픽셀 크기는 scale을 곱해 정한다.
+
+const FONT = '"MyLabel"';
+const W = 900;
+const INK = [27, 25, 28];          // 라벨 사진의 검정에 가까운 색
+const RED = [194, 54, 43];
+const WEEKDAYS = "일월화수목금토";
+
+function makeCanvas(w, h) {        // [Canvas] 화면에 안 보이는 작업용 캔버스
+  const c = document.createElement("canvas");
+  c.width = Math.max(1, Math.round(w));
+  c.height = Math.max(1, Math.round(h));
+  return c;
+}
+
+// ---------- 글자 배치 ----------
+
+// 한 줄을 폭에 맞게 나눈다. 띄어쓰기에서 먼저 끊고, 한 단어가 너무 길면 글자에서 끊는다.
+function wrap(ctx, text, width) {
+  const lines = [];
+  let line = "";
+  for (const word of text.split(" ")) {
+    const next = line ? line + " " + word : word;
+    if (ctx.measureText(next).width <= width) { line = next; continue; }
+    if (line) lines.push(line);
+    line = "";
+    for (const ch of word) {
+      if (line && ctx.measureText(line + ch).width > width) { lines.push(line); line = ""; }
+      line += ch;
+    }
+  }
+  lines.push(line);
+  return lines;
+}
+
+// ①~⑳은 폰트에 있고, 21번부터는 "21."로 쓴다.
+const number = n => n <= 20 ? String.fromCodePoint(0x2460 + n - 1) : n + ".";
+
+// 글귀 라벨. 크기와 간격은 실제 라벨 사진에서 잰 값이다.
+function layoutLabel({ title, body, numbered, size }) {
+  const ctx = makeCanvas(1, 1).getContext("2d");
+  const items = [];
+  const left = 104, right = 60;
+  let y = 112;
+  const titles = title.trim() ? title.trim().split("\n") : [];
+  titles.forEach((text, i) => {
+    let px = i ? 52.5 : 60;                                  // 둘째 줄부터는 조금 작게
+    ctx.font = `${px}px ${FONT}`;
+    px *= Math.min(1, 760 / ctx.measureText(text).width);    // 긴 제목은 줄여서 한 줄에 넣는다
+    items.push({ text, x: W / 2, y: y + 54, px, align: "center", bold: 1.2 });
+    y += 66;
+  });
+  if (titles.length) y += 63;
+  const px = 48 * size, step = 57.5 * size;
+  ctx.font = `${px}px ${FONT}`;
+  let n = 0;
+  for (const raw of body.replace(/\s+$/, "").split("\n")) {
+    const mark = numbered && raw.trim() ? number(++n) + " " : "";
+    const indent = ctx.measureText(mark).width;
+    wrap(ctx, raw, W - left - right - indent).forEach((text, i) => {
+      if (mark && !i) items.push({ text: mark, x: left, y: y + step * 0.79, px });
+      items.push({ text, x: left + indent, y: y + step * 0.79, px });      // 이어지는 줄은 번호만큼 들여쓴다
+      y += step;
+    });
+  }
+  const height = Math.max(W, y + 90);
+  const shift = (height - (y + 90)) / 2;                     // 글이 짧으면 세로 가운데로
+  items.forEach(i => { i.y += shift; });
+  return { height, items };
+}
+
+// 정사각형 달력. 작게 인쇄해도 읽히도록 칸 선을 빼고 숫자를 크게 둔다.
+function layoutCalendar({ year, month, memo, red }) {
+  const items = [];
+  const first = new Date(year, month - 1, 1).getDay();       // 1일의 요일 (0 = 일요일) [JS]
+  const days = new Date(year, month, 0).getDate();           // 다음 달 0일 = 이번 달 마지막 날
+  const weeks = Math.ceil((first + days) / 7);
+  const x = d => 117 + d * 111;
+  items.push({ text: month + "월", x: 82, y: 156, px: 104, bold: 2 });
+  items.push({ text: String(year), x: 818, y: 156, px: 52, align: "right" });
+  [...WEEKDAYS].forEach((text, d) =>
+    items.push({ text, x: x(d), y: 260, px: 42, align: "center", red: red && !d }));
+  const top = 352, bottom = memo.trim() ? 744 : 808;
+  const step = Math.min(108, (bottom - top) / (weeks - 1));  // 4주·5주·6주인 달 모두 칸을 채운다
+  for (let day = 1; day <= days; day++) {
+    const cell = first + day - 1;
+    items.push({ text: String(day), x: x(cell % 7), y: top + Math.floor(cell / 7) * step, px: 54,
+      align: "center", red: red && cell % 7 === 0 });
+  }
+  if (memo.trim()) items.push({ text: memo.trim(), x: W / 2, y: 836, px: 42, align: "center", max: 740 });
+  return { height: W, items };
+}
+
+// ---------- 잉크 번짐 ----------
+
+// 상자 흐림을 세 번 하면 가우시안 흐림과 거의 같다. ctx.filter는 사파리에서 안 될 수 있어 직접 계산한다.
+function blur(src, w, h, sigma) {
+  const r = Math.round(sigma);
+  if (r < 1) return src;
+  let a = src, b = new Float32Array(src.length);
+  const pass = (count, length, stepLine, step) => {
+    for (let l = 0; l < count; l++) {
+      const o = l * stepLine;
+      let sum = 0;
+      for (let i = -r; i <= r; i++) sum += a[o + Math.min(length - 1, Math.max(0, i)) * step];
+      for (let i = 0; i < length; i++) {
+        b[o + i * step] = sum / (2 * r + 1);
+        sum += a[o + Math.min(length - 1, i + r + 1) * step] - a[o + Math.max(0, i - r) * step];
+      }
+    }
+    [a, b] = [b, a];
+  };
+  for (let i = 0; i < 3; i++) { pass(h, w, w, 1); pass(w, h, 1, w); }
+  return a;
+}
+
+// 천에 스며든 정도가 자리마다 조금씩 다르게 보이도록 쓰는 부드러운 무늬. 늘 같은 모양이 나온다.
+const random = (x, y) => { const v = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return v - Math.floor(v); };
+function noise(x, y) {
+  const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j;
+  const top = random(i, j) * (1 - u) + random(i + 1, j) * u;
+  const low = random(i, j + 1) * (1 - u) + random(i + 1, j + 1) * u;
+  return top * (1 - v) + low * v - 0.5;
+}
+
+// 글자를 그린 뒤: 흐리게 → 자리마다 다른 기준으로 다시 또렷하게. 모서리가 둥글어지고 획이 살짝 퍼진다.
+function drawInk(target, items, scale, color, amount) {
+  if (!items.length) return;
+  const w = target.canvas.width, h = target.canvas.height;
+  const layer = makeCanvas(w, h), ctx = layer.getContext("2d", { willReadFrequently: true });
+  ctx.scale(scale, scale);
+  ctx.lineJoin = "round";
+  for (const t of items) {
+    ctx.font = `${t.px}px ${FONT}`;
+    ctx.textAlign = t.align || "left";
+    ctx.fillText(t.text, t.x, t.y, t.max);
+    if (t.bold) { ctx.lineWidth = t.bold; ctx.strokeText(t.text, t.x, t.y, t.max); }   // 굵기가 하나뿐이라 선을 더해 굵게
+  }
+  const image = ctx.getImageData(0, 0, w, h), px = image.data;
+  let alpha = new Float32Array(w * h);
+  for (let i = 0; i < alpha.length; i++) alpha[i] = px[i * 4 + 3] / 255;
+  const soft = amount > 0 ? blur(alpha, w, h, amount * 3.2 * scale) : alpha;
+  for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
+    let a = soft[i];
+    if (amount > 0 && a > 0 && a < 1) {
+      const limit = 0.46 - amount * 0.1 + noise(x / scale / 9, y / scale / 9) * amount * 0.35;
+      a = Math.min(1, Math.max(0, (a - limit) / 0.3 + 0.5));
+    }
+    px[i * 4] = color[0]; px[i * 4 + 1] = color[1]; px[i * 4 + 2] = color[2]; px[i * 4 + 3] = a * 255;
+  }
+  ctx.putImageData(image, 0, 0);
+  target.drawImage(layer, 0, 0);
+}
+
+// ---------- 천 질감 ----------
+function drawFabric(ctx, height, scale) {
+  ctx.save();
+  ctx.scale(scale, scale);
+  for (let y = 0; y < height; y += 6) {                      // 가로 골: 밝은 줄과 어두운 줄이 번갈아 나온다
+    ctx.fillStyle = `rgba(70, 66, 60, ${0.06 + random(1, y) * 0.04})`;
+    ctx.fillRect(0, y, W, 2.4);
+    ctx.fillStyle = "rgba(255, 255, 255, .5)";
+    ctx.fillRect(0, y + 3, W, 1.6);
+  }
+  ctx.fillStyle = "rgba(70, 66, 60, .035)";
+  for (let x = 0; x < W; x += 5) ctx.fillRect(x, 0, 1.6, height);
+  ctx.restore();
+}
+
+// 전체 그리기. width는 결과의 가로 픽셀.
+function draw(canvas, layout, width, { ink, fabric }) {
+  const scale = width / W;
+  canvas.width = Math.round(width);
+  canvas.height = Math.round(layout.height * scale);
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = fabric ? "#f5f4f0" : "#ffffff";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  if (fabric) drawFabric(ctx, layout.height, scale);
+  drawInk(ctx, layout.items.filter(i => !i.red), scale, INK, ink);
+  drawInk(ctx, layout.items.filter(i => i.red), scale, RED, ink);
+  return canvas;
+}

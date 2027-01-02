@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>내 라벨 폰트</title>
+<meta name="claude:search" content="한글 라벨 폰트로 글귀와 작은 달력을 만드는 화면. 왼쪽에 글을 입력하면 오른쪽에 천 라벨 모양으로 바로 보인다. 다이어리에 붙이는 정사각형 달력을 크기를 골라 만들고 PNG나 인쇄용 PDF로 저장한다. 폰트 미리보기, 글귀 생성기, 다이어리 달력 스티커.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+  <!-- 왼쪽: 입력 -->
+  <form id="form">
+    <h1>내 라벨 폰트</h1>
+    <div class="tabs" role="group" aria-label="만들 것">
+      <button type="button" id="tab-label" aria-pressed="true">글귀</button>
+      <button type="button" id="tab-calendar" aria-pressed="false">달력</button>
+    </div>
+
+    <section id="panel-label">
+      <label for="title">제목</label>
+      <textarea id="title" rows="2">오늘의 마음가짐
+(천천히 가는 연습)</textarea>
+      <label for="body">글귀</label>
+      <textarea id="body" rows="7">일단 시작하자.
+천천히 해도 괜찮아.
+모르면 물어보기.
+최선을 다하고, 푹 쉬기.
+그래도 꽤 멋진 하루!</textarea>
+      <label class="check"><input type="checkbox" id="numbered" checked> 줄마다 ①②③ 붙이기</label>
+      <label for="size">글자 크기</label>
+      <input type="range" id="size" min="70" max="150" value="100">
+    </section>
+
+    <section id="panel-calendar" hidden>
+      <div class="pair">
+        <div><label for="year">연도</label><input type="number" id="year" min="1900" max="2100" inputmode="numeric"></div>
+        <div><label for="month">월</label><select id="month"></select></div>
+      </div>
+      <label for="memo">아래 글귀 <small>비워 둬도 돼요</small></label>
+      <input type="text" id="memo" maxlength="24" value="천천히 해도 괜찮아">
+      <label for="mm">한 변 길이</label>
+      <select id="mm">
+        <option value="40">4cm</option><option value="50">5cm</option>
+        <option value="60" selected>6cm</option><option value="70">7cm</option><option value="80">8cm</option>
+      </select>
+      <label class="check"><input type="checkbox" id="red"> 일요일은 빨간색</label>
+      <label for="sheet">PDF에 담을 것</label>
+      <select id="sheet">
+        <option value="year">이 달부터 12달</option>
+        <option value="copies">이 달만 여러 장</option>
+        <option value="one">이 달 한 장</option>
+      </select>
+    </section>
+
+    <label for="ink">잉크 번짐</label>
+    <input type="range" id="ink" min="0" max="100" value="25">
+    <label class="check"><input type="checkbox" id="fabric" checked> 천 질감</label>
+
+    <div class="save">
+      <button type="button" id="save-png">이미지 저장</button>
+      <button type="button" id="save-pdf" hidden>인쇄용 PDF 저장</button>
+    </div>
+    <p id="status" role="status"></p>
+  </form>
+
+  <!-- 오른쪽: 미리보기 -->
+  <div id="stage">
+    <canvas id="preview" role="img" aria-label="입력한 글의 미리보기"></canvas>
+    <p id="caption"></p>
+  </div>
+</main>
+<script src="draw.js"></script>
+<script src="pdf.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
