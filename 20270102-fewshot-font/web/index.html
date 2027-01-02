@@ -57,21 +57,16 @@
     <input type="range" id="ink" min="0" max="100" value="25">
     <label class="check"><input type="checkbox" id="fabric" checked> 천 질감</label>
 
-    <label for="cloth">천 색</label>
-    <div class="colors">
-      <span data-for="cloth"></span>
-      <input type="color" id="cloth" value="#f5f4f0" title="직접 고르기">
+    <p class="label" id="color-title">색</p>
+    <div class="tabs three" id="targets" role="group" aria-label="색을 바꿀 곳">
+      <button type="button" data-target="clothcolor">천</button>
+      <button type="button" data-target="lettercolor">글자</button>
+      <button type="button" data-target="bg">바깥</button>
     </div>
-    <label for="letter">글자 색</label>
-    <div class="colors">
-      <span data-for="letter"></span>
-      <input type="color" id="letter" value="#1b191c" title="직접 고르기">
-    </div>
-    <label for="bg">바깥 색</label>
-    <div class="colors">
-      <span data-for="bg"></span>
-      <input type="color" id="bg" value="#e9552f" title="직접 고르기">
-    </div>
+    <div id="palette" role="group" aria-labelledby="color-title"></div>
+    <label class="pick">팔레트에 없는 색 직접 고르기 <input type="color" id="clothcolor" value="#ffffff"></label>
+    <label class="pick">팔레트에 없는 색 직접 고르기 <input type="color" id="lettercolor" value="#000000"></label>
+    <label class="pick">팔레트에 없는 색 직접 고르기 <input type="color" id="bg" value="#e9552f"></label>
     <label class="check"><input type="checkbox" id="withbg"> 저장하는 이미지에 바깥 색도 넣기</label>
 
     <div class="save">

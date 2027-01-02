@@ -2,14 +2,16 @@
 {
   const $ = id => document.getElementById(id);
   const DPI = 600;                                           // 작은 달력이라 인쇄 해상도를 높게 잡는다
-  const FIELDS = ["title", "body", "numbered", "size", "year", "month", "memo", "mm", "red", "sheet", "ink", "fabric", "cloth", "letter", "bg", "withbg"];
-  const COLORS = {                                           // 입력 칸 id마다 바로 누를 수 있는 색
-    cloth: { 크림: "#f5f4f0", 흰색: "#ffffff", 분홍: "#f6dbe3", 노랑: "#f8e8b0", 연두: "#d5e4d3", 하늘: "#d3e4f2", 검정: "#2a282c" },
-    letter: { 검정: "#1b191c", 갈색: "#6b4630", 빨강: "#c2362b", 초록: "#2f5d45", 남색: "#27375f", 흰색: "#ffffff" },
-    bg: { 주황: "#e9552f", 분홍: "#f2c4d6", 노랑: "#f6cf57", 연두: "#b9d3bd", 하늘: "#a9cbe8", 남색: "#27375f", 흰색: "#ffffff" },
+  const FIELDS = ["title", "body", "numbered", "size", "year", "month", "memo", "mm", "red", "sheet", "ink", "fabric", "clothcolor", "lettercolor", "bg", "withbg"];
+  const PALETTE = {                                          // 한 줄에 8칸. 아래 네 줄은 같은 색을 연한 것부터 진한 것까지
+    흰색: "#ffffff", 아이보리: "#fbf5e3", 크림: "#f5f4f0", 베이지: "#e6d9c3", "연한 회색": "#d5d3d0", 회색: "#8f8c89", 먹색: "#3a373b", 블랙: "#000000",
+    "아주 연한 빨강": "#f8dcd8", "아주 연한 주황": "#fbe3d3", "아주 연한 노랑": "#fbf0c4", "아주 연한 초록": "#d9e7d8", "아주 연한 하늘": "#d9e9f5", "아주 연한 남색": "#d8ddec", "아주 연한 보라": "#e6dcef", "아주 연한 분홍": "#f9e1ea",
+    "연한 빨강": "#eb9a90", "연한 주황": "#f4b48c", "연한 노랑": "#f6cf57", "연한 초록": "#b9d3bd", "연한 하늘": "#a9cbe8", "연한 남색": "#8b9ac4", "연한 보라": "#bda4d4", "연한 분홍": "#f2c4d6",
+    빨강: "#c2362b", 주황: "#e9552f", 노랑: "#e0a91b", 초록: "#4b8a5f", 하늘: "#3f8fc9", 남색: "#3d5596", 보라: "#7c55a3", 분홍: "#dd6b98",
+    "진한 빨강": "#7d1f1a", 갈색: "#6b4630", "진한 노랑": "#86640f", "진한 초록": "#2f5d45", "진한 하늘": "#1f5a85", "진한 남색": "#27375f", "진한 보라": "#4b2f68", "진한 분홍": "#97325b",
   };
   const PDF_TITLE = { year: "12달", copies: "여러장", one: "한장" };
-  let mode = "label", timer = 0;
+  let mode = "label", timer = 0, target = "clothcolor";      // target: 팔레트로 지금 바꾸는 곳
 
   // ---------- 입력 준비 ----------
   $("month").innerHTML = Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}">${i + 1}월</option>`).join("");
@@ -17,9 +19,8 @@
   $("year").value = today.getFullYear();
   $("month").value = today.getMonth() + 1;
 
-  const rows = document.querySelectorAll("[data-for]");
-  for (const row of rows) row.innerHTML = Object.entries(COLORS[row.dataset.for])
-    .map(([name, c]) => `<button type="button" data-color="${c}" style="background:${c}" aria-label="${name}"></button>`).join("");
+  $("palette").innerHTML = Object.entries(PALETTE)
+    .map(([name, c]) => `<button type="button" data-color="${c}" style="background:${c}" title="${name}" aria-label="${name}"></button>`).join("");
 
   // 쓰던 내용을 이 브라우저에 기억해 둔다 [Web API localStorage]. 막혀 있으면 그냥 넘어간다.
   try {
@@ -39,7 +40,7 @@
   }
 
   // ---------- 그리기 ----------
-  const look = () => ({ ink: $("ink").value / 100, fabric: $("fabric").checked, cloth: $("cloth").value, letter: $("letter").value });
+  const look = () => ({ ink: $("ink").value / 100, fabric: $("fabric").checked, cloth: $("clothcolor").value, letter: $("lettercolor").value });
   const currentYear = () => Math.min(2100, Math.max(1900, Math.round(+$("year").value) || today.getFullYear()));
 
   function calendarAt(offset) {                              // offset: 고른 달에서 몇 달 뒤인지
@@ -52,15 +53,19 @@
       : layoutLabel({ title: $("title").value, body: $("body").value, numbered: $("numbered").checked, size: $("size").value / 100 });
   }
 
-  function paintOutside() {
+  function paintColors() {
     const color = $("bg").value;
     $("stage").style.background = color;
     $("stage").style.color = brightness(color) > 0.59 ? "#1b191c" : "#ffffff";    // 밝은 색이면 글씨는 검정
-    for (const row of rows) for (const s of row.children) s.setAttribute("aria-pressed", s.dataset.color === $(row.dataset.for).value);
+    for (const b of $("targets").children) {
+      b.setAttribute("aria-pressed", b.dataset.target === target);
+      $(b.dataset.target).parentElement.hidden = b.dataset.target !== target;      // 고른 곳의 '직접 고르기'만 보인다
+    }
+    for (const b of $("palette").children) b.setAttribute("aria-pressed", b.dataset.color === $(target).value);
   }
 
   function update() {
-    paintOutside();
+    paintColors();
     const now = layout();
     const width = Math.min(1200, Math.max(500, $("stage").clientWidth * Math.min(2, devicePixelRatio || 1)));
     draw($("preview"), now, width, look());
@@ -139,9 +144,14 @@
   // ---------- 시작 ----------
   $("form").addEventListener("submit", e => e.preventDefault());
   $("form").addEventListener("input", () => { remember(); later(); });
-  for (const row of rows) row.addEventListener("click", e => {
+  $("targets").addEventListener("click", e => {
+    if (!e.target.dataset.target) return;
+    target = e.target.dataset.target;
+    paintColors();
+  });
+  $("palette").addEventListener("click", e => {
     if (!e.target.dataset.color) return;
-    $(row.dataset.for).value = e.target.dataset.color;
+    $(target).value = e.target.dataset.color;
     remember(); update();
   });
   $("tab-label").addEventListener("click", () => { show("label"); remember(); });

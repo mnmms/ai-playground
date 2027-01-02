@@ -33,11 +33,14 @@ button:disabled { opacity: .5; cursor: default; }
 .tabs button:first-child { border-radius: 6px 0 0 6px; }
 .tabs button:last-child { border-radius: 0 6px 6px 0; border-left: 0; }
 .tabs [aria-pressed=true], .save button:first-child { background: var(--ink); color: var(--bg); }
-.colors { display: flex; flex-wrap: wrap; gap: 8px; }
-.colors span { display: contents; }
-.colors button, .colors input { width: 44px; height: 44px; min-height: 44px; padding: 0; border: 1px solid var(--line); border-radius: 50%; cursor: pointer; }
-.colors button[aria-pressed=true] { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--ink); }
-.colors input { border-radius: 6px; background: transparent; padding: 4px; }
+.label { margin: 16px 0 6px; }
+.tabs.three { grid-template-columns: repeat(3, 1fr); }
+.three button:nth-child(2) { border-radius: 0; border-left: 0; }
+#palette { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; margin-top: 12px; }
+#palette button { min-height: 0; aspect-ratio: 1; padding: 0; border: 1px solid var(--line); }
+#palette [aria-pressed=true] { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--ink); }
+.pick { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.pick input { width: 72px; height: 44px; padding: 4px; border: 1px solid var(--line); border-radius: 6px; background: transparent; cursor: pointer; }
 .save { display: flex; gap: 10px; margin-top: 18px; }
 .save button { flex: 1; }
 #status { min-height: 24px; margin: 10px 0 0; color: var(--soft); }
