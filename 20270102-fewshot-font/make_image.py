@@ -27,11 +27,12 @@ def fill(name, **values):
 
 
 def label_body(text):
-    """'# '로 시작하는 줄은 제목, 나머지는 본문."""
+    """'# '로 시작하는 줄은 제목(둘째 줄부터는 조금 작게), 나머지는 본문."""
     lines = text.strip().splitlines()
-    title = "\n".join(l[2:] for l in lines if l.startswith("# "))
+    first, *rest = [escape(l[2:]) for l in lines if l.startswith("# ")] or [""]
+    title = first + "".join(f"<small>{l}</small>" for l in rest)
     body = "\n".join(l for l in lines if not l.startswith("# ")).strip("\n")
-    return (f"<h1>{escape(title)}</h1>" if title else "") + f"<p>{escape(body)}</p>"
+    return (f"<h1>{title}</h1>" if title else "") + f"<p>{escape(body)}</p>"
 
 
 def month_rows(year, month):
@@ -58,10 +59,10 @@ def save(html, out, width, height, paper):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("kind", choices=["label", "calendar"])
-    ap.add_argument("--font", default=str(fl.WORK / "MyLabel.ttf"))
+    ap.add_argument("--font", default=str(fl.WORK / "MyLabelClean.ttf"))
     ap.add_argument("--text", default=str(fl.HERE / "templates/phrase.txt"), help="글귀 파일 (label)")
-    ap.add_argument("--wobble", default=1.0, type=float, help="획 흔들림 세기 (label)")
-    ap.add_argument("--blur", default=0.9, type=float, help="잉크 번짐 세기 (label)")
+    ap.add_argument("--wobble", default=1.2, type=float, help="획 흔들림 세기 (label)")
+    ap.add_argument("--blur", default=1.3, type=float, help="잉크 번짐 세기 (label)")
     ap.add_argument("--month", default=datetime.date.today().strftime("%Y-%m"), help="예: 2027-02 (calendar)")
     ap.add_argument("--phrase", default="", help="오른쪽 위 글귀 (calendar)")
     args = ap.parse_args()

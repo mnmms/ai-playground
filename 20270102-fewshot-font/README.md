@@ -9,6 +9,20 @@
 - 내 컴퓨터: [uv](https://docs.astral.sh/uv/), git, 인터넷(첫 실행 때 모델과 폰트를 받음). API 키는 필요 없음. 라벨 글씨체 학습에는 NVIDIA GPU 권장
 - Colab: 구글 계정만 있으면 됨
 
+## 바로 쓰기 (모델 없이, GPU 필요 없음)
+
+원티드 산스의 획을 라벨처럼 직접 고친 폰트입니다. 몇 초면 만들어집니다.
+
+```bash
+uv sync
+uv run python edit_font.py                         # outputs/MyLabelClean.ttf
+uv run playwright install chromium                 # 처음 한 번만. WSL에서는 --with-deps를 붙인다
+uv run python make_image.py label                  # templates/phrase.txt의 글귀
+uv run python make_image.py calendar --month 2027-02
+```
+
+모델로 만든 폰트를 쓰려면 `make_image.py`에 `--font outputs/MyLabel.ttf`를 붙입니다.
+
 ## 노트북
 
 | 노트북 | 하는 일 | GPU |

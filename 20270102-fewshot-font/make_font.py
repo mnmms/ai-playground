@@ -99,6 +99,22 @@ def add_circled(font, bold):
                 table.cmap[code] = name
 
 
+def rename(font, family):
+    """폰트 이름을 바꿔 저장한다. 그대로 두면 원티드 산스와 겹친다. 저작권·라이선스 문구(0, 13, 14번)는 남긴다."""
+    ps = family.replace(" ", "")
+    for rec in list(font["name"].names):
+        new = {1: family, 2: "Regular", 3: f"{ps}-Regular", 4: family, 6: f"{ps}-Regular"}.get(rec.nameID)
+        if new:
+            rec.string = new
+        elif rec.nameID in (16, 17, 7):
+            font["name"].names.remove(rec)
+    if "DSIG" in font:
+        del font["DSIG"]                                    # 내용이 바뀌어 원래 전자서명은 맞지 않는다
+    out = fl.WORK / f"{ps}.ttf"
+    font.save(out)
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--weights", default=str(fl.WORK / "model_C.pth"), help="학습한 가중치")
@@ -139,19 +155,7 @@ def main():
             put(font, name, glyph, font["hmtx"][name][0])
         print(f"  {min(i + 160, len(chars))}/{len(chars)}", flush=True)
 
-    # 이름을 바꿔야 원티드 산스와 겹치지 않는다. 저작권·라이선스 문구(0, 13, 14번)는 그대로 둔다.
-    ps = args.name.replace(" ", "")
-    for rec in list(font["name"].names):
-        new = {1: args.name, 2: "Regular", 3: f"{ps}-Regular", 4: args.name, 6: f"{ps}-Regular"}.get(rec.nameID)
-        if new:
-            rec.string = new
-        elif rec.nameID in (16, 17, 7):
-            font["name"].names.remove(rec)
-    if "DSIG" in font:
-        del font["DSIG"]                                    # 내용이 바뀌어 원래 전자서명은 맞지 않는다
-    out = fl.WORK / f"{ps}.ttf"
-    font.save(out)
-    print("저장:", out)
+    print("저장:", rename(font, args.name))
     if empty:
         print("그리지 못해 원티드 산스로 남긴 글자:", "".join(empty))
 
