@@ -2,7 +2,7 @@
 {
   const $ = id => document.getElementById(id);
   const DPI = 600;                                           // 작은 달력이라 인쇄 해상도를 높게 잡는다
-  const FIELDS = ["title", "body", "mark", "size", "year", "month", "memo", "mm", "holidays", "red", "sheet", "ink", "fabric", "clothcolor", "lettercolor", "holiday", "bg", "withbg"];
+  const FIELDS = ["title", "titlebold", "body", "bodybold", "mark", "size", "year", "month", "memo", "mm", "calendarbold", "holidays", "red", "sheet", "ink", "fabric", "clothcolor", "lettercolor", "holiday", "bg", "withbg"];
   const PALETTE = {                                          // 한 줄에 8칸. 아래 네 줄은 같은 색을 연한 것부터 진한 것까지
     흰색: "#ffffff", 아이보리: "#fbf5e3", 크림: "#f5f4f0", 베이지: "#e6d9c3", "연한 회색": "#d5d3d0", 회색: "#8f8c89", 먹색: "#3a373b", 블랙: "#000000",
     "아주 연한 빨강": "#f8dcd8", "아주 연한 주황": "#fbe3d3", "아주 연한 노랑": "#fbf0c4", "아주 연한 초록": "#d9e7d8", "아주 연한 하늘": "#d9e9f5", "아주 연한 남색": "#d8ddec", "아주 연한 보라": "#e6dcef", "아주 연한 분홍": "#f9e1ea",
@@ -45,12 +45,13 @@
 
   function calendarAt(offset) {                              // offset: 고른 달에서 몇 달 뒤인지
     const d = new Date(currentYear(), +$("month").value - 1 + offset, 1);
-    return layoutCalendar({ year: d.getFullYear(), month: d.getMonth() + 1, memo: $("memo").value, red: $("red").checked, showHolidays: $("holidays").checked });
+    return layoutCalendar({ year: d.getFullYear(), month: d.getMonth() + 1, memo: $("memo").value, red: $("red").checked, showHolidays: $("holidays").checked, heavy: $("calendarbold").checked });
   }
 
   function layout() {
     return mode === "calendar" ? calendarAt(0)
-      : layoutLabel({ title: $("title").value, body: $("body").value, mark: $("mark").value, size: $("size").value / 100 });
+      : layoutLabel({ title: $("title").value, body: $("body").value, mark: $("mark").value, size: $("size").value / 100,
+        titleHeavy: $("titlebold").checked, bodyHeavy: $("bodybold").checked });
   }
 
   function paintColors() {
@@ -163,8 +164,8 @@
 
   // 폰트를 다 받기 전에 그리면 다른 글씨체로 나온다 [Web API document.fonts]
   $("status").textContent = "폰트를 불러오는 중…";
-  document.fonts.load(`48px ${FONT}`, "가①A1").then(list => {
-    if (!list.length) throw new Error();
+  Promise.all([false, true].map(heavy => document.fonts.load(fontOf(48, heavy), "가①A1"))).then(lists => {
+    if (lists.some(list => !list.length)) throw new Error();
     show(mode);
   }).catch(() => { $("status").textContent = "폰트를 불러오지 못했어요. web/fonts 폴더가 있는지 확인해 주세요."; });
 }

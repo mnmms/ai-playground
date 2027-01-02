@@ -3,8 +3,8 @@
     uv run python font/build_font.py
 
 만들어지는 파일
-    font/MyLabelClean.ttf            컴퓨터에 설치해서 쓰는 폰트
-    web/fonts/MyLabelClean.woff2     웹 화면이 쓰는 같은 폰트 (압축본)
+    font/MyLabelClean.ttf, MyLabelCleanBold.ttf            컴퓨터에 설치해서 쓰는 폰트 (보통, 굵게)
+    web/fonts/MyLabelClean.woff2, MyLabelCleanBold.woff2   웹 화면이 쓰는 같은 폰트 (압축본)
 
 하는 일은 세 가지다.
     1. '되, 최, 쉬, 귀'처럼 가로 모음 옆에 세로 모음이 붙는 글자의 가로선을 편다 (flatten)
@@ -54,8 +54,8 @@ def flatten(glyph, glyf):
         left = min(points[i][0] for i in idx)
         for a, b in zip(idx, idx[1:] + idx[:1]):
             (xa, ya), (xb, yb) = points[a], points[b]
-            # 가로선의 왼쪽 끝 면: 윤곽선의 맨 왼쪽에 있고, 살짝 비스듬하며(20~32), 높이가 획 두께(110~215, 복잡한 글자는 얇다)
-            if not (min(xa, xb) <= left + 2 and 10 <= abs(xa - xb) <= 34 and 110 <= abs(ya - yb) <= 215):
+            # 가로선의 왼쪽 끝 면: 윤곽선의 맨 왼쪽에 있고, 살짝 비스듬하며, 높이가 획 두께(110~250, 복잡한 글자는 얇고 굵은 글꼴은 두껍다)
+            if not (min(xa, xb) <= left + 2 and 10 <= abs(xa - xb) <= 45 and 110 <= abs(ya - yb) <= 250):
                 continue
             low, high = sorted((ya, yb))
             for i in idx:
@@ -142,25 +142,30 @@ def add_circled(font, bold):
                 table.cmap[code] = name
 
 
-def rename(font, family, folder):
+def rename(font, family, folder, style="Regular"):
     """폰트 이름을 바꿔 저장한다. 그대로 두면 원티드 산스와 겹친다. 저작권·라이선스 문구(0, 13, 14번)는 남긴다."""
     ps = family.replace(" ", "")
+    full = family if style == "Regular" else f"{family} {style}"
     for rec in list(font["name"].names):
-        new = {1: family, 2: "Regular", 3: f"{ps}-Regular", 4: family, 6: f"{ps}-Regular"}.get(rec.nameID)
+        new = {1: family, 2: style, 3: f"{ps}-{style}", 4: full, 6: f"{ps}-{style}"}.get(rec.nameID)
         if new:
             rec.string = new
         elif rec.nameID in (16, 17, 7):
             font["name"].names.remove(rec)
     if "DSIG" in font:
         del font["DSIG"]                                    # 내용이 바뀌어 원래 전자서명은 맞지 않는다
-    out = folder / f"{ps}.ttf"
+    if style == "Bold":                                     # 피그마나 워드가 같은 폰트의 '굵게'로 알아보게 하는 표시
+        font["OS/2"].usWeightClass = 700
+        font["OS/2"].fsSelection = font["OS/2"].fsSelection & ~0x40 | 0x20
+        font["head"].macStyle |= 1
+    out = folder / f"{full.replace(' ', '')}.ttf"
     font.save(out)
     return out
 
 
-def main():
+def build(weight, style):
     began = time.time()
-    font = wanted("SemiBold")
+    font = wanted(weight)
     glyf, cmap, done, missed = font["glyf"], font.getBestCmap(), 0, []
     for code in range(0xAC00, 0xD7A4):                      # 한글 전체: 가 ~ 힣
         if (code - 0xAC00) // 28 % 21 in SLANTED:           # 글자 번호에서 모음 번호를 뽑는 계산
@@ -170,12 +175,17 @@ def main():
                 missed.append(chr(code))
     add_circled(font, wanted("ExtraBold"))                  # 작은 숫자는 얇아 보여서 더 굵은 것을 쓴다
     add_title_wol(font)
-    out = rename(font, "My Label Clean", ROOT / "font")
+    out = rename(font, "My Label Clean", ROOT / "font", style)
     font.flavor = "woff2"                                   # 웹용 압축 형식
-    font.save(ROOT / "web" / "fonts" / "MyLabelClean.woff2")
+    font.save(ROOT / "web" / "fonts" / f"{out.stem}.woff2")
     print(f"획을 편 글자 {done}자, {time.time() - began:.0f}초\n저장: {out}")
     if missed:
         print(f"못 고친 글자 {len(missed)}자:", "".join(missed))
+
+
+def main():
+    build("SemiBold", "Regular")
+    build("ExtraBold", "Bold")
 
 
 if __name__ == "__main__":

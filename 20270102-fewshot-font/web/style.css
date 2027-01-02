@@ -1,5 +1,6 @@
 /* 만든 폰트를 불러온다. 화면 글자에도 같은 폰트를 쓴다. */
 @font-face { font-family: "MyLabel"; src: url("fonts/MyLabelClean.woff2") format("woff2"); font-display: block; }
+@font-face { font-family: "MyLabel"; src: url("fonts/MyLabelCleanBold.woff2") format("woff2"); font-weight: 700; font-display: block; }
 
 :root { color-scheme: light dark;
   --bg: light-dark(#ffffff, #1b1512); --ink: light-dark(#1b191c, #f6efe9); --soft: light-dark(#6a5f5b, #b8aaa2);

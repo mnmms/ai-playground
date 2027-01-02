@@ -3,6 +3,7 @@
 // 길이 단위: 라벨 가로를 900으로 본 값. 실제 픽셀 크기는 scale을 곱해 정한다.
 
 const FONT = '"MyLabel"';
+const fontOf = (px, heavy) => `${heavy ? "bold " : ""}${px}px ${FONT}`;    // 굵게는 따로 만든 굵은 폰트를 쓴다. 획을 덧그리면 "월" 같은 글자가 뭉친다
 const W = 900;
 const TITLE_WOL = "\uE000";        // 달력 제목용 정사각형 "월". font/build_font.py의 add_title_wol이 넣어 둔 글자
 const WEEKDAYS = "일월화수목금토";
@@ -41,7 +42,7 @@ function wrap(ctx, text, width) {
 const number = n => n <= 20 ? String.fromCodePoint(0x2460 + n - 1) : n + ".";
 
 // 글귀 라벨. 크기와 간격은 실제 라벨 사진에서 잰 값이다.
-function layoutLabel({ title, body, mark, size }) {
+function layoutLabel({ title, body, mark, size, titleHeavy, bodyHeavy }) {
   const ctx = makeCanvas(1, 1).getContext("2d");
   const items = [];
   const left = 104, right = 60;
@@ -49,21 +50,21 @@ function layoutLabel({ title, body, mark, size }) {
   const titles = title.trim() ? title.trim().split("\n") : [];
   titles.forEach((text, i) => {
     let px = i ? 52.5 : 60;                                  // 둘째 줄부터는 조금 작게
-    ctx.font = `${px}px ${FONT}`;
+    ctx.font = fontOf(px, titleHeavy);
     px *= Math.min(1, 760 / ctx.measureText(text).width);    // 긴 제목은 줄여서 한 줄에 넣는다
-    items.push({ text, x: W / 2, y: y + 54, px, align: "center", bold: 1.2 });
+    items.push({ text, x: W / 2, y: y + 54, px, align: "center", heavy: titleHeavy, bold: titleHeavy ? 0 : 1.2 });
     y += 66;
   });
   if (titles.length) y += 63;
   const px = 48 * size, step = 57.5 * size;
-  ctx.font = `${px}px ${FONT}`;
+  ctx.font = fontOf(px, bodyHeavy);
   let n = 0;
   for (const raw of body.replace(/\s+$/, "").split("\n")) {
     const head = !raw.trim() || mark === "none" ? "" : (mark === "dash" ? "-" : number(++n)) + " ";   // 빈 줄에는 안 붙인다
     const indent = ctx.measureText(head).width;
     wrap(ctx, raw, W - left - right - indent).forEach((text, i) => {
-      if (head && !i) items.push({ text: head, x: left, y: y + step * 0.79, px });
-      items.push({ text, x: left + indent, y: y + step * 0.79, px });      // 이어지는 줄은 앞 표시만큼 들여쓴다
+      if (head && !i) items.push({ text: head, x: left, y: y + step * 0.79, px, heavy: bodyHeavy });
+      items.push({ text, x: left + indent, y: y + step * 0.79, px, heavy: bodyHeavy });      // 이어지는 줄은 앞 표시만큼 들여쓴다
       y += step;
     });
   }
@@ -74,7 +75,7 @@ function layoutLabel({ title, body, mark, size }) {
 }
 
 // 정사각형 달력. 작게 인쇄해도 읽히도록 칸 선을 빼고 숫자를 크게 둔다.
-function layoutCalendar({ year, month, memo, red, showHolidays }) {
+function layoutCalendar({ year, month, memo, red, showHolidays, heavy }) {
   const items = [];
   const off = showHolidays ? holidays(year) : new Set();
   const first = new Date(year, month - 1, 1).getDay();       // 1일의 요일 (0 = 일요일) [JS]
@@ -93,6 +94,7 @@ function layoutCalendar({ year, month, memo, red, showHolidays }) {
       align: "center", red: (red && cell % 7 === 0) || off.has(`${month}-${day}`) });
   }
   if (memo.trim()) items.push({ text: memo.trim(), x: W / 2, y: 836, px: 42, align: "center", max: 740 });
+  items.slice(1).forEach(i => { i.heavy = heavy; });         // 맨 앞의 "1월"은 이미 커서 그대로 둔다
   return { height: W, items, soften: 0.5 };                  // 요일 글자가 작아서 번짐을 절반만 준다. 다 주면 "월"이 뭉친다
 }
 
@@ -136,7 +138,7 @@ function drawInk(target, items, scale, color, amount) {
   ctx.scale(scale, scale);
   ctx.lineJoin = "round";
   for (const t of items) {
-    ctx.font = `${t.px}px ${FONT}`;
+    ctx.font = fontOf(t.px, t.heavy);
     ctx.textAlign = t.align || "left";
     ctx.fillText(t.text, t.x, t.y, t.max);
     if (t.bold) { ctx.lineWidth = t.bold; ctx.strokeText(t.text, t.x, t.y, t.max); }   // 굵기가 하나뿐이라 선을 더해 굵게
