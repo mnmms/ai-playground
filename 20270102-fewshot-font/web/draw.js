@@ -41,7 +41,7 @@ function wrap(ctx, text, width) {
 const number = n => n <= 20 ? String.fromCodePoint(0x2460 + n - 1) : n + ".";
 
 // 글귀 라벨. 크기와 간격은 실제 라벨 사진에서 잰 값이다.
-function layoutLabel({ title, body, numbered, size }) {
+function layoutLabel({ title, body, mark, size }) {
   const ctx = makeCanvas(1, 1).getContext("2d");
   const items = [];
   const left = 104, right = 60;
@@ -59,11 +59,11 @@ function layoutLabel({ title, body, numbered, size }) {
   ctx.font = `${px}px ${FONT}`;
   let n = 0;
   for (const raw of body.replace(/\s+$/, "").split("\n")) {
-    const mark = numbered && raw.trim() ? number(++n) + " " : "";
-    const indent = ctx.measureText(mark).width;
+    const head = !raw.trim() || mark === "none" ? "" : (mark === "dash" ? "-" : number(++n)) + " ";   // 빈 줄에는 안 붙인다
+    const indent = ctx.measureText(head).width;
     wrap(ctx, raw, W - left - right - indent).forEach((text, i) => {
-      if (mark && !i) items.push({ text: mark, x: left, y: y + step * 0.79, px });
-      items.push({ text, x: left + indent, y: y + step * 0.79, px });      // 이어지는 줄은 번호만큼 들여쓴다
+      if (head && !i) items.push({ text: head, x: left, y: y + step * 0.79, px });
+      items.push({ text, x: left + indent, y: y + step * 0.79, px });      // 이어지는 줄은 앞 표시만큼 들여쓴다
       y += step;
     });
   }
