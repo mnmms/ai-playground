@@ -132,14 +132,21 @@ function layoutCalendar({ year, month, memo, memoSpace = 0, red, showHolidays, h
   items.push({ text: String(year), x: 818, y: 156, px: 52, align: "right" });
   [...WEEKDAYS].forEach((text, d) =>
     items.push({ text, x: x(d), y: 260, px: 42, align: "center", red: red && !d }));
-  const top = 352, bottom = memo.trim() ? 744 : 808;
+  // 아래 글귀: 한 줄이면 크게, 길면 조금 작게 세 줄까지 나눈다. 자간을 넓혀 세 줄을 넘으면 들어갈 때까지 줄인다.
+  let parts = memo.split("\n").map(t => t.trim()).filter(Boolean), memoPx = 42, lines;
+  if (parts.length > 3) parts = [parts.join(" ")];           // 줄바꿈이 많으면 이어 붙여서 다시 나눈다
+  const split = () => { setFont(ctx, memoPx, heavy, memoSpace); lines = parts.flatMap(t => wrap(ctx, t, 740)); };
+  split();
+  if (lines.length > 1) for (memoPx = 36, split(); lines.length > 3; memoPx--, split());
+  const gap = memoPx * 1.35, last = lines.length > 1 ? 848 : 836, memoTop = last - (lines.length - 1) * gap;
+  const top = 352, bottom = lines.length ? memoTop - 92 : 808;
   const step = Math.min(108, (bottom - top) / (weeks - 1));  // 4주·5주·6주인 달 모두 칸을 채운다
   for (let day = 1; day <= days; day++) {
     const cell = first + day - 1;
     items.push({ text: String(day), x: x(cell % 7), y: top + Math.floor(cell / 7) * step, px: 54,
       align: "center", red: (red && cell % 7 === 0) || off.has(`${month}-${day}`) });
   }
-  if (memo.trim()) items.push({ text: memo.trim(), x: W / 2, y: 836, px: 42, align: "center", max: 740, space: memoSpace });
+  lines.forEach((text, i) => items.push({ text, x: W / 2, y: memoTop + i * gap, px: memoPx, align: "center", space: memoSpace }));
   items.slice(2).forEach(i => { i.heavy = heavy; });         // 맨 앞의 "1월"은 이미 커서 그대로 둔다
   return { height: W, items, soften: 0.5 };                  // 요일 글자가 작아서 번짐을 절반만 준다. 다 주면 "월"이 뭉친다
 }
