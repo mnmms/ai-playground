@@ -310,14 +310,18 @@ function draw(canvas, layout, width, { ink, titleInk, material, cloth, letter, h
 
 // 바깥 색 위에 라벨을 올린 그림. 저장할 때 '바깥 색도 넣기'를 켜면 쓴다.
 const MARGIN = 0.14;                                         // 바깥 색의 여백. 라벨 가로의 몇 배인지
-function onBackground(label, color) {
+function onBackground(label, color, material) {
   const pad = Math.round(label.width * MARGIN);
   const out = makeCanvas(label.width + pad * 2, label.height + pad * 2), ctx = out.getContext("2d");
   ctx.fillStyle = color;
   ctx.fillRect(0, 0, out.width, out.height);
-  ctx.shadowColor = "rgba(0, 0, 0, .28)";                    // [Canvas] 화면 미리보기와 비슷한 그림자
-  ctx.shadowBlur = label.width * 0.035;
-  ctx.shadowOffsetY = label.width * 0.016;
+  const { shadow } = MATERIALS[material];
+  if (shadow) shadow(ctx, pad, pad, label.width, label.height);
+  else {
+    ctx.shadowColor = "rgba(0, 0, 0, .28)";                  // [Canvas] 화면 미리보기와 비슷한 그림자
+    ctx.shadowBlur = label.width * 0.035;
+    ctx.shadowOffsetY = label.width * 0.016;
+  }
   ctx.drawImage(label, pad, pad);
   return out;
 }

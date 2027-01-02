@@ -49,8 +49,9 @@ button:disabled { opacity: .5; cursor: default; }
 #status { min-height: 24px; margin: 10px 0 0; color: var(--soft); }
 
 #stage { position: sticky; top: 0; height: 100vh; height: 100dvh; display: flex; flex-direction: column; align-items: center;
-  justify-content: center; gap: 16px; padding: 28px; background: var(--stage); color: var(--on-stage); }
-#preview { display: block; max-width: calc(100% / var(--room, 1)); max-height: calc((100% - 78px) / var(--room, 1)); box-shadow: 0 2px 3px #0003, 0 14px 28px #0004; }
+  justify-content: center; gap: 16px; padding: 28px; background: var(--stage); color: var(--on-stage); overflow: clip; }
+#shadow { position: absolute; pointer-events: none; }         /* 바탕이 자기 그림자를 그릴 때만 쓴다 */
+#preview { display: block; position: relative; max-width: calc(100% / var(--room, 1)); max-height: calc((100% - 78px) / var(--room, 1)); box-shadow: 0 2px 3px #0003, 0 14px 28px #0004; }
 #savesize { margin: 0; text-align: center; font-size: 14px; }
 /* 저장되는 영역. 검은 선 위에 흰 점선을 겹쳐 어떤 색 위에서도 보이게 한다 */
 #savearea { position: absolute; outline: 2px solid #1b191c; pointer-events: none; }

@@ -32,6 +32,7 @@
     }
     if (!("titleink" in saved) && "ink" in saved) $("titleink").value = saved.ink;    // 막대가 하나이던 때 저장한 값은 제목에도 그대로 쓴다
     if (saved.fabric === false && !("material" in saved)) $("material").value = "plain";    // '천 질감' 체크 칸이던 때 끈 것
+    if (saved.material === "postit" && saved.clothcolor === "#fff08a") { $("clothcolor").value = MATERIALS.postit.color; $("lettercolor").value = MATERIALS.postit.letter; }    // 처음 만든 포스트잇의 색
     if (!$("material").value) $("material").value = "cloth";    // 목록에서 없어진 바탕을 쓰고 있었을 때
     if (saved.mode === "calendar") mode = "calendar";
   } catch { /* 저장 공간을 못 쓰는 환경 */ }
@@ -129,6 +130,18 @@
       width: c.clientWidth + out * 2 + "px", height: c.clientHeight + out * 2 + "px" });
   }
 
+  // 바탕이 자기 그림자를 그리면 저장할 때와 같은 함수로 미리보기 뒤에 그린다. 아니면 style.css의 보통 그림자를 쓴다
+  function showShadow() {
+    const c = $("preview"), s = $("shadow"), { shadow } = MATERIALS[$("material").value], ratio = devicePixelRatio || 1;
+    s.hidden = !shadow;
+    c.style.boxShadow = shadow ? "none" : "";
+    if (!shadow) return;
+    const pad = c.clientWidth * 0.08, w = c.clientWidth + pad * 2, h = c.clientHeight + pad * 2;
+    Object.assign(s, { width: w * ratio, height: h * ratio });
+    Object.assign(s.style, { left: c.offsetLeft - pad + "px", top: c.offsetTop - pad + "px", width: w + "px", height: h + "px" });
+    shadow(s.getContext("2d"), pad * ratio, pad * ratio, c.clientWidth * ratio, c.clientHeight * ratio);
+  }
+
   function update() {
     paintColors();
     const now = layout();
@@ -145,6 +158,7 @@
       : now.title || now.body ? "제목과 글귀를 끌어 옮기고, 모서리를 끌어 크기를 바꿔요" : "";
     for (const bar of document.querySelectorAll("input[type=range]")) bar.labels[0].dataset.value = bar.value;    // 막대 제목 오른쪽에 보일 수치
     showSaveArea(now, margin);
+    showShadow();
     placeBoxes(now);                                         // 안내 문구가 들어가면 카드가 밀리므로 그 뒤에 맞춘다
     $("preview").setAttribute("aria-label", mode === "calendar"
       ? `${currentYear()}년 ${$("month").value}월 달력 미리보기` : `미리보기: ${$("title").value} ${$("body").value}`);
@@ -337,7 +351,7 @@
     const material = MATERIALS[$("material").value];
     if ($("material").value !== "cloth") out.push(material.name.replaceAll(" ", ""));
     if ($("clothcolor").value !== material.color) out.push("바탕" + colorName("clothcolor"));
-    if (changed("lettercolor")) out.push("글자" + colorName("lettercolor"));
+    if ($("lettercolor").value !== material.letter) out.push("글자" + colorName("lettercolor"));
     if (calendar && changed("holiday") && ($("holidays").checked || $("red").checked)) out.push("휴일" + colorName("holiday"));
     for (const [id, name] of Object.entries(NAMES[mode])) if (changed(id)) {
       out.push($(id).type === "checkbox" ? name : name + (id === "mm" ? $(id).value / 10 + "cm" : $(id).value));
@@ -352,7 +366,7 @@
 
   $("save-png").addEventListener("click", () => busy(async () => {
     let canvas = draw(makeCanvas(1, 1), layout(), saveWidth(), look());
-    if ($("withbg").checked) canvas = onBackground(canvas, $("bg").value);
+    if ($("withbg").checked) canvas = onBackground(canvas, $("bg").value, $("material").value);
     await save((mode === "calendar" ? calendarName() : "글귀") + settingsName() + ".png", await toBlob(canvas, "image/png"));
     return "저장했어요.";
   }));
@@ -394,7 +408,9 @@
   // ---------- 시작 ----------
   $("form").addEventListener("submit", e => e.preventDefault());
   $("material").addEventListener("input", () => {           // 색을 따로 고르지 않았으면 새 바탕에 어울리는 색으로 바꾼다. 아래의 remember보다 먼저 불린다
-    if ($("clothcolor").value === MATERIALS[current.material].color) $("clothcolor").value = MATERIALS[$("material").value].color;
+    const from = MATERIALS[current.material], to = MATERIALS[$("material").value];
+    if ($("clothcolor").value === from.color) $("clothcolor").value = to.color;
+    if ($("lettercolor").value === from.letter) $("lettercolor").value = to.letter;
   });
   $("form").addEventListener("input", () => { remember(); later(); });
   $("targets").addEventListener("click", e => {
