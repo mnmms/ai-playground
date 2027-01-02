@@ -54,16 +54,16 @@ button:disabled { opacity: .5; cursor: default; }
 label[data-value] { display: flex; justify-content: space-between; }
 label[data-value]::after { content: attr(data-value); font-variant-numeric: tabular-nums; }    /* 막대의 지금 수치 */
 
-/* 제목을 끌어 옮기는 상자. 올리거나 고르면 테두리와 모서리 손잡이가 보인다 */
-#titlebox { position: absolute; cursor: move; touch-action: none; outline: none; border: 1.5px solid transparent; }
-#titlebox:is(:hover, :focus, .moving) { border-color: #0a84ff; }
-#titlebox i { position: absolute; width: 12px; height: 12px; background: #fff; border: 1.5px solid #0a84ff; opacity: 0; }
-#titlebox i::after { content: ""; position: absolute; inset: -12px; }    /* 손가락으로도 잡히게 누르는 범위를 넓힌다 */
-#titlebox:is(:hover, :focus, .moving) i { opacity: 1; }
-#titlebox i:nth-child(1) { left: -7px; top: -7px; cursor: nwse-resize; }
-#titlebox i:nth-child(2) { right: -7px; top: -7px; cursor: nesw-resize; }
-#titlebox i:nth-child(3) { right: -7px; bottom: -7px; cursor: nwse-resize; }
-#titlebox i:nth-child(4) { left: -7px; bottom: -7px; cursor: nesw-resize; }
+/* 제목과 글귀를 끌어 옮기는 상자. 올리거나 고르면 테두리와 모서리 손잡이가 보인다 */
+.movebox { position: absolute; cursor: move; touch-action: none; outline: none; border: 1.5px solid transparent; }
+.movebox:is(:hover, :focus, .moving) { border-color: #0a84ff; }
+.movebox i { position: absolute; width: 12px; height: 12px; background: #fff; border: 1.5px solid #0a84ff; opacity: 0; }
+.movebox i::after { content: ""; position: absolute; inset: -12px; }    /* 손가락으로도 잡히게 누르는 범위를 넓힌다 */
+.movebox:is(:hover, :focus, .moving) i { opacity: 1; }
+.movebox i:nth-child(1) { left: -7px; top: -7px; cursor: nwse-resize; }
+.movebox i:nth-child(2) { right: -7px; top: -7px; cursor: nesw-resize; }
+.movebox i:nth-child(3) { right: -7px; bottom: -7px; cursor: nwse-resize; }
+.movebox i:nth-child(4) { left: -7px; bottom: -7px; cursor: nesw-resize; }
 .guide { position: absolute; background: #ff2d9b; opacity: .3; pointer-events: none; }
 .guide.on { opacity: 1; }                                      /* 딱 맞았을 때 진해진다 */
 #guide-x { width: 1.5px; }

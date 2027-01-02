@@ -46,6 +46,9 @@
       </select>
       <label for="size">글귀 크기</label>
       <input type="range" id="size" min="70" max="150" value="100">
+      <input type="hidden" id="bodyx" value="0">
+      <input type="hidden" id="bodyy" value="0">
+      <button type="button" id="bodyreset">글귀 위치와 크기 되돌리기</button>
     </section>
 
     <section id="panel-calendar" hidden>
@@ -104,7 +107,8 @@
     <div id="guide-y" class="guide" hidden></div>
     <div id="guide-top" class="guide" hidden></div>
     <div id="guide-bottom" class="guide" hidden></div>
-    <div id="titlebox" tabindex="0" role="group" aria-label="제목 위치. 드래그하거나 화살표 키로 옮기기" hidden><i></i><i></i><i></i><i></i></div>
+    <div id="bodybox" class="movebox" tabindex="0" role="group" aria-label="글귀 위치. 드래그하거나 화살표 키로 옮기기" hidden><i></i><i></i><i></i><i></i></div>
+    <div id="titlebox" class="movebox" tabindex="0" role="group" aria-label="제목 위치. 드래그하거나 화살표 키로 옮기기" hidden><i></i><i></i><i></i><i></i></div>
     <p id="caption"></p>
   </div>
 </main>

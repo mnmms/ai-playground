@@ -2,7 +2,7 @@
 {
   const $ = id => document.getElementById(id);
   const DPI = 600;                                           // 작은 달력이라 인쇄 해상도를 높게 잡는다
-  const FIELDS = ["title", "titlebold", "titlescale", "titleink", "titlex", "titley", "body", "bodybold", "mark", "size", "year", "month", "memo", "mm", "calendarbold", "holidays", "red", "sheet", "ink", "fabric", "clothcolor", "lettercolor", "holiday", "bg", "withbg"];
+  const FIELDS = ["title", "titlebold", "titlescale", "titleink", "titlex", "titley", "body", "bodybold", "mark", "size", "bodyx", "bodyy", "year", "month", "memo", "mm", "calendarbold", "holidays", "red", "sheet", "ink", "fabric", "clothcolor", "lettercolor", "holiday", "bg", "withbg"];
   const PALETTE = {                                          // 한 줄에 8칸. 아래 네 줄은 같은 색을 연한 것부터 진한 것까지
     흰색: "#ffffff", 아이보리: "#fbf5e3", 크림: "#f5f4f0", 베이지: "#e6d9c3", "연한 회색": "#d5d3d0", 회색: "#8f8c89", 먹색: "#3a373b", 블랙: "#000000",
     "아주 연한 빨강": "#f8dcd8", "아주 연한 주황": "#fbe3d3", "아주 연한 노랑": "#fbf0c4", "아주 연한 초록": "#d9e7d8", "아주 연한 하늘": "#d9e9f5", "아주 연한 남색": "#d8ddec", "아주 연한 보라": "#e6dcef", "아주 연한 분홍": "#f9e1ea",
@@ -53,7 +53,8 @@
     return mode === "calendar" ? calendarAt(0)
       : layoutLabel({ title: $("title").value, body: $("body").value, mark: $("mark").value, size: $("size").value / 100,
         titleHeavy: $("titlebold").checked, bodyHeavy: $("bodybold").checked,
-        titleX: +$("titlex").value, titleY: +$("titley").value, titleScale: $("titlescale").value / 100 });
+        titleX: +$("titlex").value, titleY: +$("titley").value, titleScale: $("titlescale").value / 100,
+        bodyX: +$("bodyx").value, bodyY: +$("bodyy").value });
   }
 
   function paintColors() {
@@ -78,9 +79,9 @@
     const width = Math.min(1600, $("preview").getBoundingClientRect().width * Math.max(1, devicePixelRatio || 1));
     draw($("preview"), now, width, look());
     $("caption").textContent = mode === "calendar" ? `실제 크기 ${$("mm").value / 10}×${$("mm").value / 10}cm`
-      : now.title ? "제목을 끌어 옮기고, 모서리를 끌어 크기를 바꿔요" : "";
+      : now.title || now.body ? "제목과 글귀를 끌어 옮기고, 모서리를 끌어 크기를 바꿔요" : "";
     for (const bar of document.querySelectorAll("input[type=range]")) bar.labels[0].dataset.value = bar.value;    // 막대 제목 오른쪽에 보일 수치
-    placeBox(now);                                          // 안내 문구가 들어가면 카드가 밀리므로 그 뒤에 맞춘다
+    placeBoxes(now);                                         // 안내 문구가 들어가면 카드가 밀리므로 그 뒤에 맞춘다
     $("preview").setAttribute("aria-label", mode === "calendar"
       ? `${currentYear()}년 ${$("month").value}월 달력 미리보기` : `미리보기: ${$("title").value} ${$("body").value}`);
   }
@@ -99,9 +100,13 @@
     later();
   }
 
-  // ---------- 제목 끌어 옮기기 [Pointer Events] ----------
+  // ---------- 제목과 글귀 끌어 옮기기 [Pointer Events] ----------
   // 마우스, 손가락, 펜을 같은 방법으로 다룬다. 옮긴 거리는 라벨 단위(가로 900)로 저장해서 저장 크기가 달라도 자리가 같다.
-  const box = $("titlebox");
+  // 묶음마다 끄는 상자와, 옮긴 거리 · 크기를 적어 두는 입력 칸
+  const PARTS = {
+    title: { box: $("titlebox"), x: $("titlex"), y: $("titley"), size: $("titlescale"), reset: $("titlereset") },
+    body: { box: $("bodybox"), x: $("bodyx"), y: $("bodyy"), size: $("size"), reset: $("bodyreset") },
+  };
   let drag = null, frame = 0;
 
   // 화면의 캔버스 위에서 라벨 단위 1이 몇 픽셀이고, 캔버스가 어디서 시작하는지
@@ -110,12 +115,14 @@
     return { k: c.clientWidth / W, left: c.offsetLeft, top: c.offsetTop };
   }
 
-  function placeBox(now) {
-    box.hidden = !now.title;
-    if (!now.title) return;
-    const { k, left, top } = onScreen(), t = now.title, pad = 6;
-    Object.assign(box.style, { left: left + (t.cx - t.w / 2) * k - pad + "px", top: top + (t.cy - t.h / 2) * k - pad + "px",
-      width: t.w * k + pad * 2 + "px", height: t.h * k + pad * 2 + "px" });
+  function placeBoxes(now) {
+    const { k, left, top } = onScreen(), pad = 6;
+    for (const name in PARTS) {
+      const t = now[name], { box } = PARTS[name];
+      box.hidden = !t;
+      if (t) Object.assign(box.style, { left: left + (t.cx - t.w / 2) * k - pad + "px", top: top + (t.cy - t.h / 2) * k - pad + "px",
+        width: t.w * k + pad * 2 + "px", height: t.h * k + pad * 2 + "px" });
+    }
   }
 
   // 끄는 동안 가운데 선을 흐리게 보여 주고, 맞으면 진하게 한다. even은 위아래 여백이 같아진 자리의 여백 크기
@@ -137,70 +144,88 @@
   // 그리기가 마우스보다 느릴 수 있어 화면을 새로 그릴 때마다 한 번만 그린다 [Web API requestAnimationFrame]
   const redraw = () => { frame ||= requestAnimationFrame(() => { frame = 0; update(); }); };
 
-  box.addEventListener("pointerdown", e => {
-    if (e.button) return;
-    const now = layout(), rect = box.getBoundingClientRect();
-    const middle = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
-    drag = { x: e.clientX, y: e.clientY, now, middle, resize: e.target !== box, scale: +$("titlescale").value,
-      far: Math.hypot(e.clientX - middle.x, e.clientY - middle.y) };
-    box.setPointerCapture(e.pointerId);                      // 상자 밖으로 나가도 계속 따라오게 한다
-    box.classList.add("moving");
-  });
+  // 지금 배치에서 name 묶음의 가운데가 (cx, cy)에 오도록 옮긴 거리를 적는다
+  function moveTo(name, cx, cy) {
+    const t = layout()[name];
+    if (!t) return;
+    PARTS[name].x.value = cx - t.homeX;
+    PARTS[name].y.value = cy - t.homeY;
+  }
+  // 글귀 크기가 바뀌면 전체 배치가 다시 잡히므로, 바꾸기 전 자리(was)에 그대로 붙들어 둔다
+  const hold = (was, names = Object.keys(PARTS)) => { for (const n of names) if (was[n]) moveTo(n, was[n].cx, was[n].cy); };
+
+  function settle() {                                        // 라벨 끝에 걸려 멈춘 자리를 실제 값으로 적어 둔다
+    hold(layout());
+    remember();
+    redraw();
+  }
 
   function follow(e) {
     if (!drag) return;
-    const { now } = drag, { k } = onScreen(), near = 7 / k;  // 7픽셀 안으로 오면 가운데에 붙는다
+    const { now, name } = drag, me = now[name], { k } = onScreen(), near = 7 / k;  // 7픽셀 안으로 오면 안내선에 붙는다
     if (drag.resize) {
       const far = Math.hypot(e.clientX - drag.middle.x, e.clientY - drag.middle.y);
-      $("titlescale").value = drag.scale * far / drag.far;   // 범위(50~200)는 입력 칸이 지켜 준다
+      PARTS[name].size.value = drag.size * far / drag.far;   // 범위는 입력 칸이 지켜 준다
+      hold(now);
     } else {
-      let cx = now.title.cx + (e.clientX - drag.x) / k, cy = now.title.cy + (e.clientY - drag.y) / k;
+      let cx = me.cx + (e.clientX - drag.x) / k, cy = me.cy + (e.clientY - drag.y) / k;
       const midX = Math.abs(cx - W / 2) < near, midY = Math.abs(cy - now.height / 2) < near;
-      const gap = now.title.bottom === null ? 0 : now.height - now.title.bottom;              // 글귀 아래 여백
-      const even = !midY && gap > 0 && Math.abs(cy - now.title.up - gap) < near;
+      // 위에 있는 묶음의 위 여백과 아래에 있는 묶음의 아래 여백이 같아지는 자리
+      const other = now[name === "title" ? "body" : "title"], above = other && cy < other.cy;
+      const gap = !other ? 0 : above ? now.height - other.cy - other.down : other.cy - other.up;
+      const evenY = above ? gap + me.up : now.height - gap - me.down;
+      const even = !midY && gap > 0 && Math.abs(cy - evenY) < near;
       if (midX) cx = W / 2;
       if (midY) cy = now.height / 2;
-      if (even) cy = gap + now.title.up;
-      $("titlex").value = cx - W / 2;
-      $("titley").value = cy - now.title.homeY;
+      if (even) cy = evenY;
+      moveTo(name, cx, cy);
       guides(true, midX, midY, even && gap);
     }
     redraw();
   }
 
-  function drop() {
-    if (!drag) return;
-    drag = null;
-    box.classList.remove("moving");
-    guides(false);
-    settle();
+  for (const name in PARTS) {
+    const { box, x, y, size, reset } = PARTS[name];
+
+    box.addEventListener("pointerdown", e => {
+      if (e.button) return;
+      const rect = box.getBoundingClientRect();
+      const middle = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+      drag = { name, x: e.clientX, y: e.clientY, now: layout(), middle, resize: e.target !== box, size: +size.value,
+        far: Math.hypot(e.clientX - middle.x, e.clientY - middle.y) };
+      box.setPointerCapture(e.pointerId);                    // 상자 밖으로 나가도 계속 따라오게 한다
+      box.classList.add("moving");
+    });
+
+    const drop = () => {
+      if (!drag) return;
+      drag = null;
+      box.classList.remove("moving");
+      guides(false);
+      settle();
+    };
+    box.addEventListener("pointermove", follow);
+    box.addEventListener("pointerup", e => { follow(e); drop(); });    // 빠르게 놓으면 마지막 움직임이 안 올 수 있어 놓은 자리를 한 번 더 따른다
+    box.addEventListener("pointercancel", drop);
+
+    box.addEventListener("keydown", e => {                   // 화살표로 조금씩, Shift를 누르면 크게
+      const move = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+      if (!move) return;
+      e.preventDefault();
+      const step = e.shiftKey ? 20 : 2;
+      x.value = +x.value + move[0] * step;
+      y.value = +y.value + move[1] * step;
+      settle();
+    });
+
+    reset.addEventListener("click", () => {
+      const was = layout();
+      x.value = y.value = 0;
+      size.value = 100;
+      hold(was, Object.keys(PARTS).filter(n => n !== name && (+PARTS[n].x.value || +PARTS[n].y.value)));    // 옮겨 둔 다른 묶음은 지금 자리에 둔다
+      settle();
+    });
   }
-  box.addEventListener("pointermove", follow);
-  box.addEventListener("pointerup", e => { follow(e); drop(); });    // 빠르게 놓으면 마지막 움직임이 안 올 수 있어 놓은 자리를 한 번 더 따른다
-  box.addEventListener("pointercancel", drop);
-
-  function settle() {                                        // 라벨 끝에 걸려 멈춘 자리를 실제 값으로 적어 둔다
-    const t = layout().title;
-    if (t) { $("titlex").value = t.cx - W / 2; $("titley").value = t.cy - t.homeY; }
-    remember();
-    redraw();
-  }
-
-  box.addEventListener("keydown", e => {                     // 화살표로 조금씩, Shift를 누르면 크게
-    const move = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
-    if (!move) return;
-    e.preventDefault();
-    const step = e.shiftKey ? 20 : 2;
-    $("titlex").value = +$("titlex").value + move[0] * step;
-    $("titley").value = +$("titley").value + move[1] * step;
-    settle();
-  });
-
-  $("titlereset").addEventListener("click", () => {
-    $("titlex").value = $("titley").value = 0;
-    $("titlescale").value = 100;
-    settle();
-  });
 
   // ---------- 저장 ----------
   const toBlob = (canvas, type, quality) => new Promise(done => canvas.toBlob(done, type, quality));    // [Canvas]
