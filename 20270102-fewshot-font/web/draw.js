@@ -212,7 +212,7 @@ function ridges(w, scale) {
 
 // 글자를 그린 뒤 천에 스민 것처럼 바꾼다: 흐리게 → 골마다 살짝 어긋나게 → 솟은 실에는 더, 골 사이에는 덜 묻게.
 // amount: 0이면 또렷한 글자, 0.25면 라벨 사진과 비슷한 번짐, 1이면 결이 강하게 드러나는 번짐
-function drawInk(target, items, scale, color, amount, fabric) {
+function drawInk(target, items, scale, color, amount, ribs) {
   if (!items.length) return;
   const w = target.canvas.width, h = target.canvas.height;
   const layer = makeCanvas(w, h), ctx = layer.getContext("2d", { willReadFrequently: true });
@@ -231,7 +231,7 @@ function drawInk(target, items, scale, color, amount, fabric) {
   const start = Math.min(1, amount / 0.25);                  // 0에서 0.25까지 서서히 켠다
   const power = amount < 0.25 ? 0.8 * start : 0.8 + (amount - 0.25) * 1.2;
   const soft = amount > 0 ? blur(alpha, w, h, start * (1.05 + 0.3 * power) * scale) : alpha;
-  const map = fabric && amount > 0 ? ridges(w, scale) : null;    // 천 질감을 끄면 골 무늬 없이 번지기만 한다
+  const map = ribs && amount > 0 ? ridges(w, scale) : null;    // 천이 아니면 골 무늬 없이 번지기만 한다
   const rib = W / 80;                                        // 골 간격. weaveTile의 ribs와 같다
   const sway = Float32Array.from({ length: w }, (_, x) => noise(x / scale / 400, 3) * 6 + noise(x / scale / 80, 8) * 1.5);
   const at = (x, y) => soft[Math.min(h - 1, Math.max(0, y)) * w + Math.min(w - 1, Math.max(0, x))];
@@ -241,8 +241,8 @@ function drawInk(target, items, scale, color, amount, fabric) {
       const ux = x / scale, uy = y / scale, b = map ? map[(y % w) * w + x] : 0;
       if (a < 0.999) {
         const row = Math.floor((uy + sway[x]) / rib + 80);
-        const fx = x + (noise(ux / 26, row * 7.3) + noise(ux / 6, uy / 4) * 0.3) * power * scale;    // 골마다 좌우로 조금씩 어긋난다
-        const left = Math.floor(fx), part = fx - left, line = Math.round(y + noise(ux / 12, row * 3.1) * 0.6 * power * scale);
+        const fx = x + (noise(ux / 26, map ? row * 7.3 : uy / 26) + noise(ux / 6, uy / 4) * 0.3) * power * scale;    // 골마다 좌우로 조금씩 어긋난다. 골이 없으면 부드럽게 이어진다
+        const left = Math.floor(fx), part = fx - left, line = Math.round(y + noise(ux / 12, map ? row * 3.1 : uy / 12) * 0.6 * power * scale);
         a = at(left, line) * (1 - part) + at(left + 1, line) * part;
       }
       a = Math.min(1, Math.max(0, (a - (0.425 - b * 0.05 * power)) / 0.55 + 0.5));
@@ -292,7 +292,8 @@ function drawFabric(ctx, height, scale) {
 }
 
 // 전체 그리기. width는 결과의 가로 픽셀.
-function draw(canvas, layout, width, { ink, titleInk, fabric, cloth, letter, holiday }) {
+function draw(canvas, layout, width, { ink, titleInk, material, cloth, letter, holiday }) {
+  const { paint, ribs } = MATERIALS[material];               // materials.js의 바탕 목록
   const scale = width / W;
   ink *= layout.soften ?? 1;
   canvas.width = Math.round(width);
@@ -300,10 +301,10 @@ function draw(canvas, layout, width, { ink, titleInk, fabric, cloth, letter, hol
   const ctx = canvas.getContext("2d");
   ctx.fillStyle = cloth;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
-  if (fabric) drawFabric(ctx, layout.height, scale);
-  drawInk(ctx, layout.items.filter(i => i.title), scale, rgb(letter), titleInk, fabric);
-  drawInk(ctx, layout.items.filter(i => !i.red && !i.title), scale, rgb(letter), ink, fabric);
-  drawInk(ctx, layout.items.filter(i => i.red), scale, rgb(holiday), ink, fabric);
+  if (paint) paint(ctx, layout.height, scale);
+  drawInk(ctx, layout.items.filter(i => i.title), scale, rgb(letter), titleInk, ribs);
+  drawInk(ctx, layout.items.filter(i => !i.red && !i.title), scale, rgb(letter), ink, ribs);
+  drawInk(ctx, layout.items.filter(i => i.red), scale, rgb(holiday), ink, ribs);
   return canvas;
 }
 

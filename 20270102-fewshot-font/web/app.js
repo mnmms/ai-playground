@@ -2,7 +2,7 @@
 {
   const $ = id => document.getElementById(id);
   const DPI = 600;                                           // 작은 달력이라 인쇄 해상도를 높게 잡는다
-  const FIELDS = ["title", "titlebold", "titlescale", "titlespace", "titleink", "titlex", "titley", "body", "bodybold", "mark", "size", "bodyspace", "bodyx", "bodyy", "year", "month", "memo", "memospace", "mm", "calendarbold", "holidays", "red", "sheet", "ink", "fabric", "clothcolor", "lettercolor", "holiday", "bg", "withbg"];
+  const FIELDS = ["title", "titlebold", "titlescale", "titlespace", "titleink", "titlex", "titley", "body", "bodybold", "mark", "size", "bodyspace", "bodyx", "bodyy", "year", "month", "memo", "memospace", "mm", "calendarbold", "holidays", "red", "sheet", "ink", "material", "clothcolor", "lettercolor", "holiday", "bg", "withbg"];
   const PALETTE = {                                          // 한 줄에 8칸. 아래 네 줄은 같은 색을 연한 것부터 진한 것까지
     흰색: "#ffffff", 아이보리: "#fbf5e3", 크림: "#f5f4f0", 베이지: "#e6d9c3", "연한 회색": "#d5d3d0", 회색: "#8f8c89", 먹색: "#3a373b", 블랙: "#000000",
     "아주 연한 빨강": "#f8dcd8", "아주 연한 주황": "#fbe3d3", "아주 연한 노랑": "#fbf0c4", "아주 연한 초록": "#d9e7d8", "아주 연한 하늘": "#d9e9f5", "아주 연한 남색": "#d8ddec", "아주 연한 보라": "#e6dcef", "아주 연한 분홍": "#f9e1ea",
@@ -22,6 +22,8 @@
   $("palette").innerHTML = Object.entries(PALETTE)
     .map(([name, c]) => `<button type="button" data-color="${c}" style="background:${c}" title="${name}" aria-label="${name}"></button>`).join("");
 
+  $("material").innerHTML = Object.entries(MATERIALS).map(([id, m]) => `<option value="${id}">${m.name}</option>`).join("");
+
   // 쓰던 내용을 이 브라우저에 기억해 둔다 [Web API localStorage]. 막혀 있으면 그냥 넘어간다.
   try {
     const saved = JSON.parse(localStorage.getItem("my-label") || "{}");
@@ -29,6 +31,8 @@
       if ($(id).type === "checkbox") $(id).checked = saved[id]; else $(id).value = saved[id];
     }
     if (!("titleink" in saved) && "ink" in saved) $("titleink").value = saved.ink;    // 막대가 하나이던 때 저장한 값은 제목에도 그대로 쓴다
+    if (saved.fabric === false && !("material" in saved)) $("material").value = "plain";    // '천 질감' 체크 칸이던 때 끈 것
+    if (!$("material").value) $("material").value = "cloth";    // 목록에서 없어진 바탕을 쓰고 있었을 때
     if (saved.mode === "calendar") mode = "calendar";
   } catch { /* 저장 공간을 못 쓰는 환경 */ }
 
@@ -84,7 +88,7 @@
   });
 
   // ---------- 그리기 ----------
-  const look = () => ({ ink: $("ink").value / 100, titleInk: $("titleink").value / 100, fabric: $("fabric").checked, cloth: $("clothcolor").value, letter: $("lettercolor").value, holiday: $("holiday").value });
+  const look = () => ({ ink: $("ink").value / 100, titleInk: $("titleink").value / 100, material: $("material").value, cloth: $("clothcolor").value, letter: $("lettercolor").value, holiday: $("holiday").value });
   const currentYear = () => Math.min(2100, Math.max(1900, Math.round(+$("year").value) || today.getFullYear()));
 
   function calendarAt(offset) {                              // offset: 고른 달에서 몇 달 뒤인지
@@ -330,7 +334,9 @@
     const changed = id => $(id).type === "checkbox" ? $(id).checked !== $(id).defaultChecked
       : $(id).value !== ($(id).querySelector?.("option[selected]")?.value ?? $(id).defaultValue);    // [DOM] HTML에 적힌 처음 값과 비교
     if ($("withbg").checked) out.push("배경" + colorName("bg"));
-    if (changed("clothcolor")) out.push("천" + colorName("clothcolor"));
+    const material = MATERIALS[$("material").value];
+    if ($("material").value !== "cloth") out.push(material.name.replaceAll(" ", ""));
+    if ($("clothcolor").value !== material.color) out.push("바탕" + colorName("clothcolor"));
     if (changed("lettercolor")) out.push("글자" + colorName("lettercolor"));
     if (calendar && changed("holiday") && ($("holidays").checked || $("red").checked)) out.push("휴일" + colorName("holiday"));
     for (const [id, name] of Object.entries(NAMES[mode])) if (changed(id)) {
@@ -341,7 +347,6 @@
     if (!calendar && MARKS[$("mark").value]) out.push(MARKS[$("mark").value]);
     if (!calendar && (+$("titlex").value || +$("titley").value)) out.push("제목옮김");
     if (!calendar && (+$("bodyx").value || +$("bodyy").value)) out.push("글귀옮김");
-    if (!$("fabric").checked) out.push("질감없음");
     return out.map(s => "_" + s).join("");
   }
 
@@ -388,6 +393,9 @@
 
   // ---------- 시작 ----------
   $("form").addEventListener("submit", e => e.preventDefault());
+  $("material").addEventListener("input", () => {           // 색을 따로 고르지 않았으면 새 바탕에 어울리는 색으로 바꾼다. 아래의 remember보다 먼저 불린다
+    if ($("clothcolor").value === MATERIALS[current.material].color) $("clothcolor").value = MATERIALS[$("material").value].color;
+  });
   $("form").addEventListener("input", () => { remember(); later(); });
   $("targets").addEventListener("click", e => {
     if (!e.target.dataset.target) return;

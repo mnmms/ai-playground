@@ -82,11 +82,12 @@
 
     <label for="ink">잉크 번짐</label>
     <input type="range" id="ink" min="0" max="100" value="25">
-    <label class="check"><input type="checkbox" id="fabric" checked> 천 질감</label>
+    <label for="material">바탕</label>
+    <select id="material"></select>
 
     <p class="label" id="color-title">색</p>
     <div class="tabs many" id="targets" role="group" aria-label="색을 바꿀 곳">
-      <button type="button" data-target="clothcolor">천</button>
+      <button type="button" data-target="clothcolor">바탕</button>
       <button type="button" data-target="lettercolor">글자</button>
       <button type="button" data-target="holiday">휴일</button>
       <button type="button" data-target="bg">바깥</button>
@@ -124,6 +125,7 @@
 </main>
 <script src="holidays.js"></script>
 <script src="draw.js"></script>
+<script src="materials.js"></script>
 <script src="pdf.js"></script>
 <script src="app.js"></script>
 </body>
