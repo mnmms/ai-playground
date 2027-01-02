@@ -52,6 +52,9 @@ button:disabled { opacity: .5; cursor: default; }
 #caption { margin: 0; text-align: center; }
 #caption.hint { opacity: .55; font-size: 14px; }                /* 저장되지 않는 도움말이라 흐리게 */
 
+label[data-value] { display: flex; justify-content: space-between; }
+label[data-value]::after { content: attr(data-value); font-variant-numeric: tabular-nums; }    /* 막대의 지금 수치 */
+
 /* 제목을 끌어 옮기는 상자. 올리거나 고르면 테두리와 모서리 손잡이가 보인다 */
 #titlebox { position: absolute; cursor: move; touch-action: none; outline: none; border: 1.5px solid transparent; }
 #titlebox:is(:hover, :focus, .moving) { border-color: #0a84ff; }
