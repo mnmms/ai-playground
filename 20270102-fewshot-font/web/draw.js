@@ -148,7 +148,12 @@ function blur(src, w, h, sigma) {
 }
 
 // 천에 스며든 정도가 자리마다 조금씩 다르게 보이도록 쓰는 부드러운 무늬. 늘 같은 모양이 나온다.
-const random = (x, y) => { const v = Math.sin(x * 127.1 + y * 311.7) * 43758.5453; return v - Math.floor(v); };
+// 같은 자리(정수 x, y)에서 늘 같은 0~1 값. 천을 그릴 때 수천만 번 부르므로 정수 곱셈으로 빠르게 섞는다 [JS Math.imul]
+const random = (x, y) => {
+  let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263);
+  h = Math.imul(h ^ h >>> 13, 1274126177);
+  return ((h ^ h >>> 16) >>> 0) / 4294967296;
+};
 function noise(x, y) {
   const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j;
   const top = random(i, j) * (1 - u) + random(i + 1, j) * u;
@@ -186,18 +191,35 @@ function drawInk(target, items, scale, color, amount) {
 }
 
 // ---------- 천 질감 ----------
-function drawFabric(ctx, height, scale, cloth) {
-  const shine = 0.06 + 0.5 * brightness(cloth) ** 3;         // 어두운 천에 흰 줄이 진하면 줄무늬처럼 보여서 약하게 한다
+// 천 한 조각(900x900)의 밝고 어두움만 담은 투명 그림. 색이 없어서 어떤 천 색 위에도 얹을 수 있다.
+// 실제 평직처럼 세로실과 가로실이 한 칸마다 번갈아 위로 올라온다. 계산이 오래 걸려 한 번만 만들어 다시 쓴다.
+let weave = null;
+function weaveTile() {
+  if (weave) return weave;
+  const size = W * 2, thread = 10;                           // 실 한 가닥 = 10픽셀 = 라벨 단위 5
+  weave = makeCanvas(size, size);
+  const ctx = weave.getContext("2d"), image = ctx.createImageData(size, size), px = image.data;
+  for (let y = 0, i = 0; y < size; y++) for (let x = 0; x < size; x++, i += 4) {
+    const u = (x + noise(x / 90, y / 40) * 5) / thread, v = (y + noise(x / 40 + 50, y / 90) * 5) / thread;    // 실이 살짝 구불거린다
+    const col = Math.floor(u), row = Math.floor(v), fu = u - col, fv = v - row;
+    const up = (col + row) % 2 === 0;                        // true면 세로실이 위
+    const across = up ? fu : fv, along = up ? fv : fu;
+    const round = Math.sin(Math.PI * across), arch = Math.sin(Math.PI * along);    // 실은 가운데가 볼록하고, 다른 실 밑으로 들어가는 끝은 어둡다
+    const own = up ? random(col, 7) + noise(col * 3.7, y / 70) : random(3, row) + noise(x / 70, row * 3.7);    // 실마다 다른 밝기와 굵기 변화
+    const light = (round * 0.6 + arch * 0.4 - 0.72) * 0.34 + (own - 0.5) * 0.1 + (random(x, y) - 0.5) * 0.05 + noise(x / 260, y / 260) * 0.05;
+    const tone = light > 0 ? 255 : 45;
+    px[i] = px[i + 1] = px[i + 2] = tone;
+    px[i + 3] = Math.min(1, Math.abs(light)) * 255;
+  }
+  ctx.putImageData(image, 0, 0);
+  return weave;
+}
+
+function drawFabric(ctx, height, scale) {
   ctx.save();
   ctx.scale(scale, scale);
-  for (let y = 0; y < height; y += 6) {                      // 가로 골: 밝은 줄과 어두운 줄이 번갈아 나온다
-    ctx.fillStyle = `rgba(70, 66, 60, ${0.06 + random(1, y) * 0.04})`;
-    ctx.fillRect(0, y, W, 2.4);
-    ctx.fillStyle = `rgba(255, 255, 255, ${shine})`;
-    ctx.fillRect(0, y + 3, W, 1.6);
-  }
-  ctx.fillStyle = "rgba(70, 66, 60, .035)";
-  for (let x = 0; x < W; x += 5) ctx.fillRect(x, 0, 1.6, height);
+  ctx.imageSmoothingQuality = "high";                        // [Canvas] 작게 줄일 때 실이 물결무늬로 보이지 않게
+  for (let y = 0; y < height; y += W) ctx.drawImage(weaveTile(), 0, y, W, W);
   ctx.restore();
 }
 
@@ -210,7 +232,7 @@ function draw(canvas, layout, width, { ink, fabric, cloth, letter, holiday }) {
   const ctx = canvas.getContext("2d");
   ctx.fillStyle = cloth;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
-  if (fabric) drawFabric(ctx, layout.height, scale, cloth);
+  if (fabric) drawFabric(ctx, layout.height, scale);
   drawInk(ctx, layout.items.filter(i => !i.red), scale, rgb(letter), ink);
   drawInk(ctx, layout.items.filter(i => i.red), scale, rgb(holiday), ink);
   return canvas;

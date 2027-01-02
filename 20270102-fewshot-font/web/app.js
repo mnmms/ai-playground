@@ -72,7 +72,9 @@
   function update() {
     paintColors();
     const now = layout();
-    const width = Math.min(1200, Math.max(500, $("stage").clientWidth * Math.min(2, devicePixelRatio || 1)));
+    // 보이는 크기를 먼저 재서 그 픽셀 수 그대로 그린다. 크기가 다르면 브라우저가 늘이고 줄이면서 천에 줄무늬가 생긴다
+    Object.assign($("preview"), { width: 1600, height: 1600 * now.height / W });
+    const width = Math.min(1600, $("preview").getBoundingClientRect().width * Math.max(1, devicePixelRatio || 1));
     draw($("preview"), now, width, look());
     $("caption").textContent = mode === "calendar" ? `실제 크기 ${$("mm").value / 10}×${$("mm").value / 10}cm`
       : now.title ? "제목을 끌어 옮기고, 모서리를 끌어 크기를 바꿔요" : "";
