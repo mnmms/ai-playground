@@ -189,13 +189,16 @@ function drawInk(target, items, scale, color, amount) {
   const image = ctx.getImageData(0, 0, w, h), px = image.data;
   let alpha = new Float32Array(w * h);
   for (let i = 0; i < alpha.length; i++) alpha[i] = px[i * 4 + 3] / 255;
-  // 25까지는 흐리지 않고, 그 위부터 0에서 천천히 늘린다. 한 번에 늘리면 획 사이가 좁은 받침부터 메워진다
+  // 25까지는 흐리지 않고, 그 위부터 0에서 늘린다. 한 번에 늘리면 획 사이가 좁은 받침부터 메워진다
   const over = Math.max(0, amount - 0.25) / 0.75;
-  const soft = over > 0 ? blur(alpha, w, h, over * 1.6 * scale) : alpha;
+  const grow = over ** 0.6;                                  // 막대를 조금만 올려도 티가 나게 앞쪽을 키운다
+  const soft = over > 0 ? blur(alpha.slice(), w, h, over ** 0.4 * 1.5 * scale) : alpha;    // blur는 받은 배열을 고쳐 쓰므로 복사해서 준다
+  const crowd = over > 0 ? blur(alpha, w, h, 5 * scale) : alpha;    // 둘레에 획이 얼마나 빽빽한지
   for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
     let a = soft[i];
     if (amount > 0 && a > 0 && a < 1) {
-      const limit = 0.46 - Math.min(amount, 0.25) * 0.1 + noise(x / scale / 9, y / scale / 9) * Math.min(amount, 0.5) * 0.35;
+      // 기준을 낮추면 획이 두꺼워진다. 빽빽한 곳(받침)은 덜 낮춰야 다른 글자와 똑같이 번진다
+      const limit = 0.46 - Math.min(amount, 0.25) * 0.1 - grow * (0.2 - Math.max(0, crowd[i] - 0.35) * 0.5) + noise(x / scale / 9, y / scale / 9) * Math.min(amount, 0.5) * 0.35;
       a = Math.min(1, Math.max(0, (a - limit) / 0.3 + 0.5));
     }
     px[i * 4] = color[0]; px[i * 4 + 1] = color[1]; px[i * 4 + 2] = color[2]; px[i * 4 + 3] = a * 255;
