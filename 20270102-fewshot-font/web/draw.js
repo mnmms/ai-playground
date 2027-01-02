@@ -4,7 +4,6 @@
 
 const FONT = '"MyLabel"';
 const W = 900;
-const RED = [194, 54, 43];
 const TITLE_WOL = "\uE000";        // 달력 제목용 정사각형 "월". font/build_font.py의 add_title_wol이 넣어 둔 글자
 const WEEKDAYS = "일월화수목금토";
 
@@ -75,8 +74,9 @@ function layoutLabel({ title, body, mark, size }) {
 }
 
 // 정사각형 달력. 작게 인쇄해도 읽히도록 칸 선을 빼고 숫자를 크게 둔다.
-function layoutCalendar({ year, month, memo, red }) {
+function layoutCalendar({ year, month, memo, red, showHolidays }) {
   const items = [];
+  const off = showHolidays ? holidays(year) : new Set();
   const first = new Date(year, month - 1, 1).getDay();       // 1일의 요일 (0 = 일요일) [JS]
   const days = new Date(year, month, 0).getDate();           // 다음 달 0일 = 이번 달 마지막 날
   const weeks = Math.ceil((first + days) / 7);
@@ -90,7 +90,7 @@ function layoutCalendar({ year, month, memo, red }) {
   for (let day = 1; day <= days; day++) {
     const cell = first + day - 1;
     items.push({ text: String(day), x: x(cell % 7), y: top + Math.floor(cell / 7) * step, px: 54,
-      align: "center", red: red && cell % 7 === 0 });
+      align: "center", red: (red && cell % 7 === 0) || off.has(`${month}-${day}`) });
   }
   if (memo.trim()) items.push({ text: memo.trim(), x: W / 2, y: 836, px: 42, align: "center", max: 740 });
   return { height: W, items, soften: 0.5 };                  // 요일 글자가 작아서 번짐을 절반만 준다. 다 주면 "월"이 뭉친다
@@ -174,7 +174,7 @@ function drawFabric(ctx, height, scale, cloth) {
 }
 
 // 전체 그리기. width는 결과의 가로 픽셀.
-function draw(canvas, layout, width, { ink, fabric, cloth, letter }) {
+function draw(canvas, layout, width, { ink, fabric, cloth, letter, holiday }) {
   const scale = width / W;
   ink *= layout.soften ?? 1;
   canvas.width = Math.round(width);
@@ -184,7 +184,7 @@ function draw(canvas, layout, width, { ink, fabric, cloth, letter }) {
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   if (fabric) drawFabric(ctx, layout.height, scale, cloth);
   drawInk(ctx, layout.items.filter(i => !i.red), scale, rgb(letter), ink);
-  drawInk(ctx, layout.items.filter(i => i.red), scale, RED, ink);
+  drawInk(ctx, layout.items.filter(i => i.red), scale, rgb(holiday), ink);
   return canvas;
 }
 

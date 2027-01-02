@@ -34,8 +34,8 @@ button:disabled { opacity: .5; cursor: default; }
 .tabs button:last-child { border-radius: 0 6px 6px 0; border-left: 0; }
 .tabs [aria-pressed=true], .save button:first-child { background: var(--ink); color: var(--bg); }
 .label { margin: 16px 0 6px; }
-.tabs.three { grid-template-columns: repeat(3, 1fr); }
-.three button:nth-child(2) { border-radius: 0; border-left: 0; }
+.tabs.many { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 1fr; }
+.many button:not(:first-child):not(:last-child) { border-radius: 0; border-left: 0; }
 #palette { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; margin-top: 12px; }
 #palette button { min-height: 0; aspect-ratio: 1; padding: 0; border: 1px solid var(--line); }
 #palette [aria-pressed=true] { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--ink); }

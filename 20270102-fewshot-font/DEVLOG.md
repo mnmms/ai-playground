@@ -48,6 +48,7 @@ MX-Font에 라벨 글자 67개를 보여 주고 한글을 새로 그리게 했�
 |---|---|
 | `web/index.html` | 입력 칸과 미리보기 자리 |
 | `web/draw.js` | 글귀와 달력 배치, 잉크 번짐, 천 질감 **[Canvas]** |
+| `web/holidays.js` | 공휴일 계산. 음력 날짜는 브라우저의 한국 음력 기능 **[JS Intl]**으로 구함. 확인: `node tests/holidays.test.cjs` |
 | `web/pdf.js` | 달력을 A4에 실제 크기로 늘어놓은 PDF 만들기 |
 | `web/app.js` | 입력을 읽어 그리기, 저장 버튼 |
 

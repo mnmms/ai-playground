@@ -2,7 +2,7 @@
 {
   const $ = id => document.getElementById(id);
   const DPI = 600;                                           // 작은 달력이라 인쇄 해상도를 높게 잡는다
-  const FIELDS = ["title", "body", "mark", "size", "year", "month", "memo", "mm", "red", "sheet", "ink", "fabric", "clothcolor", "lettercolor", "bg", "withbg"];
+  const FIELDS = ["title", "body", "mark", "size", "year", "month", "memo", "mm", "holidays", "red", "sheet", "ink", "fabric", "clothcolor", "lettercolor", "holiday", "bg", "withbg"];
   const PALETTE = {                                          // 한 줄에 8칸. 아래 네 줄은 같은 색을 연한 것부터 진한 것까지
     흰색: "#ffffff", 아이보리: "#fbf5e3", 크림: "#f5f4f0", 베이지: "#e6d9c3", "연한 회색": "#d5d3d0", 회색: "#8f8c89", 먹색: "#3a373b", 블랙: "#000000",
     "아주 연한 빨강": "#f8dcd8", "아주 연한 주황": "#fbe3d3", "아주 연한 노랑": "#fbf0c4", "아주 연한 초록": "#d9e7d8", "아주 연한 하늘": "#d9e9f5", "아주 연한 남색": "#d8ddec", "아주 연한 보라": "#e6dcef", "아주 연한 분홍": "#f9e1ea",
@@ -40,12 +40,12 @@
   }
 
   // ---------- 그리기 ----------
-  const look = () => ({ ink: $("ink").value / 100, fabric: $("fabric").checked, cloth: $("clothcolor").value, letter: $("lettercolor").value });
+  const look = () => ({ ink: $("ink").value / 100, fabric: $("fabric").checked, cloth: $("clothcolor").value, letter: $("lettercolor").value, holiday: $("holiday").value });
   const currentYear = () => Math.min(2100, Math.max(1900, Math.round(+$("year").value) || today.getFullYear()));
 
   function calendarAt(offset) {                              // offset: 고른 달에서 몇 달 뒤인지
     const d = new Date(currentYear(), +$("month").value - 1 + offset, 1);
-    return layoutCalendar({ year: d.getFullYear(), month: d.getMonth() + 1, memo: $("memo").value, red: $("red").checked });
+    return layoutCalendar({ year: d.getFullYear(), month: d.getMonth() + 1, memo: $("memo").value, red: $("red").checked, showHolidays: $("holidays").checked });
   }
 
   function layout() {
@@ -57,6 +57,9 @@
     const color = $("bg").value;
     $("stage").style.background = color;
     $("stage").style.color = brightness(color) > 0.59 ? "#1b191c" : "#ffffff";    // 밝은 색이면 글씨는 검정
+    const holidayTab = $("targets").querySelector("[data-target=holiday]");
+    holidayTab.hidden = mode !== "calendar";                 // 휴일 색은 달력에만 쓴다
+    if (holidayTab.hidden && target === "holiday") target = "clothcolor";
     for (const b of $("targets").children) {
       b.setAttribute("aria-pressed", b.dataset.target === target);
       $(b.dataset.target).parentElement.hidden = b.dataset.target !== target;      // 고른 곳의 '직접 고르기'만 보인다

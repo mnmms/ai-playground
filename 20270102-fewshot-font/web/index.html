@@ -49,7 +49,8 @@
         <option value="40">4cm</option><option value="50">5cm</option>
         <option value="60" selected>6cm</option><option value="70">7cm</option><option value="80">8cm</option>
       </select>
-      <label class="check"><input type="checkbox" id="red"> 일요일은 빨간색</label>
+      <label class="check"><input type="checkbox" id="holidays" checked> 공휴일은 다른 색으로</label>
+      <label class="check"><input type="checkbox" id="red"> 일요일도 같은 색으로</label>
       <label for="sheet">PDF에 담을 것</label>
       <select id="sheet">
         <option value="year">이 달부터 12달</option>
@@ -63,14 +64,16 @@
     <label class="check"><input type="checkbox" id="fabric" checked> 천 질감</label>
 
     <p class="label" id="color-title">색</p>
-    <div class="tabs three" id="targets" role="group" aria-label="색을 바꿀 곳">
+    <div class="tabs many" id="targets" role="group" aria-label="색을 바꿀 곳">
       <button type="button" data-target="clothcolor">천</button>
       <button type="button" data-target="lettercolor">글자</button>
+      <button type="button" data-target="holiday">휴일</button>
       <button type="button" data-target="bg">바깥</button>
     </div>
     <div id="palette" role="group" aria-labelledby="color-title"></div>
     <label class="pick">팔레트에 없는 색 직접 고르기 <input type="color" id="clothcolor" value="#ffffff"></label>
     <label class="pick">팔레트에 없는 색 직접 고르기 <input type="color" id="lettercolor" value="#000000"></label>
+    <label class="pick">팔레트에 없는 색 직접 고르기 <input type="color" id="holiday" value="#c2362b"></label>
     <label class="pick">팔레트에 없는 색 직접 고르기 <input type="color" id="bg" value="#e9552f"></label>
     <label class="check"><input type="checkbox" id="withbg"> 저장하는 이미지에 바깥 색도 넣기</label>
 
@@ -87,6 +90,7 @@
     <p id="caption"></p>
   </div>
 </main>
+<script src="holidays.js"></script>
 <script src="draw.js"></script>
 <script src="pdf.js"></script>
 <script src="app.js"></script>
