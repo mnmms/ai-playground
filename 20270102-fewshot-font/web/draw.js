@@ -189,17 +189,13 @@ function drawInk(target, items, scale, color, amount) {
   const image = ctx.getImageData(0, 0, w, h), px = image.data;
   let alpha = new Float32Array(w * h);
   for (let i = 0; i < alpha.length; i++) alpha[i] = px[i * 4 + 3] / 255;
-  const sigma = amount * 2.2 * scale;                        // 막대에 비례해 0부터 천천히 번진다
-  const dense = amount > 0 ? alpha.slice() : alpha;
+  const sigma = amount * 3.6 * scale;                        // 막대에 비례해 0부터 천천히 번진다
   const soft = amount > 0 ? blur(alpha, w, h, sigma) : alpha;
-  // 둘레에 획이 얼마나 빽빽한지(0~1). blur가 받은 배열을 덮어쓰므로 복사해서 넘긴다
-  const crowd = amount > 0 ? blur(dense, w, h, 5 * scale) : alpha;
   const sharp = Math.min(3.3, Math.sqrt(1 + 6.3 * sigma * sigma));    // 흐려진 만큼만 다시 또렷하게. 더 세게 하면 번짐이 약해도 획이 두껍고 거칠어진다
   for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
     let a = soft[i];
     if (amount > 0 && a > 0 && a < 1) {
-      // 받침이 있는 글자는 틈이 좁아 이웃 획의 번짐까지 겹친다. 빽빽한 곳일수록 기준을 높여 다른 글자와 비슷하게 번지게 한다
-      const limit = 0.5 - amount * 0.17 + Math.max(0, crowd[i] - 0.3) * amount * 0.5 + noise(x / scale / 9, y / scale / 9) * amount * 0.35;
+      const limit = 0.5 - amount * 0.14 + noise(x / scale / 9, y / scale / 9) * amount * 0.35;
       a = Math.min(1, Math.max(0, (a - limit) * sharp + 0.5));
     }
     px[i * 4] = color[0]; px[i * 4 + 1] = color[1]; px[i * 4 + 2] = color[2]; px[i * 4 + 3] = a * 255;
