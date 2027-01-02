@@ -43,7 +43,8 @@ button:disabled { opacity: .5; cursor: default; }
 .pick { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .pick input { width: 72px; height: 44px; padding: 4px; border: 1px solid var(--line); border-radius: 6px; background: transparent; cursor: pointer; }
 #spell { width: 100%; margin-top: 18px; }
-.save { display: flex; gap: 10px; margin-top: 10px; }
+#spell-note { margin: 6px 0 0; color: var(--soft); font-size: 14px; }
+.save { display: flex; gap: 10px; margin-top: 18px; }
 .save button { flex: 1; }
 #status { min-height: 24px; margin: 10px 0 0; color: var(--soft); }
 
