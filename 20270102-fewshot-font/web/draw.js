@@ -11,6 +11,13 @@ const WEEKDAYS = "일월화수목금토";
 const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));          // "#1b191c" → [27, 25, 28]
 const brightness = hex => { const [r, g, b] = rgb(hex); return (r * 0.3 + g * 0.59 + b * 0.11) / 255; };   // 0 검정 ~ 1 흰색
 
+// 글꼴과 자간을 함께 정한다. space는 글자 크기에 대한 비율이라 크기를 바꿔도 간격이 같이 커진다 [Canvas letterSpacing]
+// shortcut: letterSpacing이 없는 오래된 브라우저에서는 자간이 0으로 보인다, 필요해지면 글자를 하나씩 그린다
+function setFont(ctx, px, heavy, space = 0) {
+  ctx.font = fontOf(px, heavy);
+  ctx.letterSpacing = px * space + "px";
+}
+
 function makeCanvas(w, h) {        // [Canvas] 화면에 안 보이는 작업용 캔버스
   const c = document.createElement("canvas");
   c.width = Math.max(1, Math.round(w));
@@ -42,7 +49,7 @@ function wrap(ctx, text, width) {
 const number = n => n <= 20 ? String.fromCodePoint(0x2460 + n - 1) : n + ".";
 
 // 글귀 라벨. 크기와 간격은 실제 라벨 사진에서 잰 값이다.
-function layoutLabel({ title, body, mark, size, titleHeavy, bodyHeavy, titleX, titleY, titleScale, bodyX, bodyY }) {
+function layoutLabel({ title, body, mark, size, titleSpace = 0, bodySpace = 0, titleHeavy, bodyHeavy, titleX, titleY, titleScale, bodyX, bodyY }) {
   const ctx = makeCanvas(1, 1).getContext("2d");
   const items = [];
   const left = 104, right = 60;
@@ -50,18 +57,18 @@ function layoutLabel({ title, body, mark, size, titleHeavy, bodyHeavy, titleX, t
   const titles = title.trim() ? title.trim().split("\n") : [];
   titles.forEach((text, i) => {
     let px = i ? 52.5 : 60;                                  // 둘째 줄부터는 조금 작게
-    ctx.font = fontOf(px, titleHeavy);
+    setFont(ctx, px, titleHeavy, titleSpace);
     const full = ctx.measureText(text).width, fit = Math.min(1, 760 / full);    // 긴 제목은 줄여서 한 줄에 넣는다
     px *= fit;
     wide = Math.max(wide, full * fit);
-    items.push({ text, x: W / 2, y: y + 54, px, align: "center", title: true, heavy: titleHeavy, bold: titleHeavy ? 0 : 1.2 });
+    items.push({ text, x: W / 2, y: y + 54, px, align: "center", title: true, heavy: titleHeavy, space: titleSpace, bold: titleHeavy ? 0 : 1.2 });
     y += 66;
   });
   if (titles.length) y += 63;
   const bodyTop = y;
   let bodyWide = 0;
   const px = 48 * size, step = 57.5 * size;
-  ctx.font = fontOf(px, bodyHeavy);
+  setFont(ctx, px, bodyHeavy, bodySpace);
   let n = 0;
   const count = body.split("\n").filter(l => l.trim()).length;
   const widest = Math.max(0, ...Array.from({ length: count }, (_, i) => ctx.measureText(i + 1 + ". ").width));
@@ -69,8 +76,8 @@ function layoutLabel({ title, body, mark, size, titleHeavy, bodyHeavy, titleX, t
     const head = !raw.trim() || mark === "none" ? "" : (mark === "dash" ? "-" : mark === "dot" ? "•" : mark === "plain" ? ++n + "." : number(++n)) + " ";   // 빈 줄에는 안 붙인다
     const indent = head && mark === "plain" ? widest : ctx.measureText(head).width;    // 숫자마다 폭이 달라서 가장 넓은 번호에 글 시작 위치를 맞춘다
     wrap(ctx, raw, W - left - right - indent).forEach((text, i) => {
-      if (head && !i) items.push({ text: head, x: left, y: y + step * 0.79, px, heavy: bodyHeavy });
-      items.push({ text, x: left + indent, y: y + step * 0.79, px, heavy: bodyHeavy });      // 이어지는 줄은 앞 표시만큼 들여쓴다
+      if (head && !i) items.push({ text: head, x: left, y: y + step * 0.79, px, heavy: bodyHeavy, space: bodySpace });
+      items.push({ text, x: left + indent, y: y + step * 0.79, px, heavy: bodyHeavy, space: bodySpace });      // 이어지는 줄은 앞 표시만큼 들여쓴다
       bodyWide = Math.max(bodyWide, indent + ctx.measureText(text).width);
       y += step;
     });
@@ -101,7 +108,7 @@ function place(lines, { homeX, homeY, wide, tall, height, dx, dy, scale }) {
     line.y = cy + (line.y - homeY) * scale;
     line.px *= scale;
     if (!line.text.trim()) continue;
-    ctx.font = fontOf(line.px, line.heavy);
+    setFont(ctx, line.px, line.heavy, line.space);
     const size = ctx.measureText(line.text);
     top = Math.min(top, line.y - size.actualBoundingBoxAscent);
     bottom = Math.max(bottom, line.y + size.actualBoundingBoxDescent);
@@ -110,7 +117,7 @@ function place(lines, { homeX, homeY, wide, tall, height, dx, dy, scale }) {
 }
 
 // 정사각형 달력. 작게 인쇄해도 읽히도록 칸 선을 빼고 숫자를 크게 둔다.
-function layoutCalendar({ year, month, memo, red, showHolidays, heavy }) {
+function layoutCalendar({ year, month, memo, memoSpace = 0, red, showHolidays, heavy }) {
   const items = [];
   const off = showHolidays ? holidays(year) : new Set();
   const first = new Date(year, month - 1, 1).getDay();       // 1일의 요일 (0 = 일요일) [JS]
@@ -128,7 +135,7 @@ function layoutCalendar({ year, month, memo, red, showHolidays, heavy }) {
     items.push({ text: String(day), x: x(cell % 7), y: top + Math.floor(cell / 7) * step, px: 54,
       align: "center", red: (red && cell % 7 === 0) || off.has(`${month}-${day}`) });
   }
-  if (memo.trim()) items.push({ text: memo.trim(), x: W / 2, y: 836, px: 42, align: "center", max: 740 });
+  if (memo.trim()) items.push({ text: memo.trim(), x: W / 2, y: 836, px: 42, align: "center", max: 740, space: memoSpace });
   items.slice(1).forEach(i => { i.heavy = heavy; });         // 맨 앞의 "1월"은 이미 커서 그대로 둔다
   return { height: W, items, soften: 0.5 };                  // 요일 글자가 작아서 번짐을 절반만 준다. 다 주면 "월"이 뭉친다
 }
@@ -181,10 +188,11 @@ function drawInk(target, items, scale, color, amount) {
   ctx.scale(scale, scale);
   ctx.lineJoin = "round";
   for (const t of items) {
-    ctx.font = fontOf(t.px, t.heavy);
+    setFont(ctx, t.px, t.heavy, t.space);
     ctx.textAlign = t.align || "left";
-    ctx.fillText(t.text, t.x, t.y, t.max);
-    if (t.bold) { ctx.lineWidth = t.bold; ctx.strokeText(t.text, t.x, t.y, t.max); }   // 굵기가 하나뿐이라 선을 더해 굵게
+    const x = t.align === "center" ? t.x + t.px * (t.space || 0) / 2 : t.x;    // 마지막 글자 뒤에도 자간이 붙어서, 가운데 맞춤이 그 절반만큼 밀린다
+    ctx.fillText(t.text, x, t.y, t.max);
+    if (t.bold) { ctx.lineWidth = t.bold; ctx.strokeText(t.text, x, t.y, t.max); }   // 굵기가 하나뿐이라 선을 더해 굵게
   }
   const image = ctx.getImageData(0, 0, w, h), px = image.data;
   let alpha = new Float32Array(w * h);

@@ -24,6 +24,8 @@
       <label class="check"><input type="checkbox" id="titlebold"> 제목 굵게</label>
       <label for="titlescale">제목 크기</label>
       <input type="range" id="titlescale" min="50" max="200" value="100">
+      <label for="titlespace">제목 자간</label>
+      <input type="range" id="titlespace" min="-10" max="40" value="0">
       <label for="titleink">제목 잉크 번짐</label>
       <input type="range" id="titleink" min="0" max="100" value="25">
       <input type="hidden" id="titlex" value="0">
@@ -46,6 +48,8 @@
       </select>
       <label for="size">글귀 크기</label>
       <input type="range" id="size" min="70" max="150" value="100">
+      <label for="bodyspace">글귀 자간</label>
+      <input type="range" id="bodyspace" min="-10" max="40" value="0">
       <input type="hidden" id="bodyx" value="0">
       <input type="hidden" id="bodyy" value="0">
       <button type="button" id="bodyreset">글귀 위치와 크기 되돌리기</button>
@@ -58,6 +62,8 @@
       </div>
       <label for="memo">아래 글귀 <small>비워 둬도 돼요</small></label>
       <input type="text" id="memo" maxlength="24" value="오늘의 목표: 30분 걷기">
+      <label for="memospace">아래 글귀 자간</label>
+      <input type="range" id="memospace" min="-10" max="40" value="0">
       <label for="mm">한 변 길이</label>
       <select id="mm">
         <option value="40">4cm</option><option value="50">5cm</option>
