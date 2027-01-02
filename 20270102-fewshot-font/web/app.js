@@ -2,8 +2,12 @@
 {
   const $ = id => document.getElementById(id);
   const DPI = 600;                                           // 작은 달력이라 인쇄 해상도를 높게 잡는다
-  const FIELDS = ["title", "body", "numbered", "size", "year", "month", "memo", "mm", "red", "sheet", "ink", "fabric", "bg", "withbg"];
-  const COLORS = { 주황: "#e9552f", 분홍: "#f2c4d6", 노랑: "#f6cf57", 연두: "#b9d3bd", 하늘: "#a9cbe8", 남색: "#27375f", 흰색: "#ffffff" };
+  const FIELDS = ["title", "body", "numbered", "size", "year", "month", "memo", "mm", "red", "sheet", "ink", "fabric", "cloth", "letter", "bg", "withbg"];
+  const COLORS = {                                           // 입력 칸 id마다 바로 누를 수 있는 색
+    cloth: { 크림: "#f5f4f0", 흰색: "#ffffff", 분홍: "#f6dbe3", 노랑: "#f8e8b0", 연두: "#d5e4d3", 하늘: "#d3e4f2", 검정: "#2a282c" },
+    letter: { 검정: "#1b191c", 갈색: "#6b4630", 빨강: "#c2362b", 초록: "#2f5d45", 남색: "#27375f", 흰색: "#ffffff" },
+    bg: { 주황: "#e9552f", 분홍: "#f2c4d6", 노랑: "#f6cf57", 연두: "#b9d3bd", 하늘: "#a9cbe8", 남색: "#27375f", 흰색: "#ffffff" },
+  };
   const PDF_TITLE = { year: "12달", copies: "여러장", one: "한장" };
   let mode = "label", timer = 0;
 
@@ -13,7 +17,8 @@
   $("year").value = today.getFullYear();
   $("month").value = today.getMonth() + 1;
 
-  $("swatches").innerHTML = Object.entries(COLORS)
+  const rows = document.querySelectorAll("[data-for]");
+  for (const row of rows) row.innerHTML = Object.entries(COLORS[row.dataset.for])
     .map(([name, c]) => `<button type="button" data-color="${c}" style="background:${c}" aria-label="${name}"></button>`).join("");
 
   // 쓰던 내용을 이 브라우저에 기억해 둔다 [Web API localStorage]. 막혀 있으면 그냥 넘어간다.
@@ -34,7 +39,7 @@
   }
 
   // ---------- 그리기 ----------
-  const look = () => ({ ink: $("ink").value / 100, fabric: $("fabric").checked });
+  const look = () => ({ ink: $("ink").value / 100, fabric: $("fabric").checked, cloth: $("cloth").value, letter: $("letter").value });
   const currentYear = () => Math.min(2100, Math.max(1900, Math.round(+$("year").value) || today.getFullYear()));
 
   function calendarAt(offset) {                              // offset: 고른 달에서 몇 달 뒤인지
@@ -49,10 +54,9 @@
 
   function paintOutside() {
     const color = $("bg").value;
-    const [r, g, b] = [1, 3, 5].map(i => parseInt(color.slice(i, i + 2), 16));
     $("stage").style.background = color;
-    $("stage").style.color = r * 0.3 + g * 0.59 + b * 0.11 > 150 ? "#1b191c" : "#ffffff";    // 밝은 색이면 글씨는 검정
-    for (const s of $("swatches").children) s.setAttribute("aria-pressed", s.dataset.color === color);
+    $("stage").style.color = brightness(color) > 0.59 ? "#1b191c" : "#ffffff";    // 밝은 색이면 글씨는 검정
+    for (const row of rows) for (const s of row.children) s.setAttribute("aria-pressed", s.dataset.color === $(row.dataset.for).value);
   }
 
   function update() {
@@ -135,10 +139,10 @@
   // ---------- 시작 ----------
   $("form").addEventListener("submit", e => e.preventDefault());
   $("form").addEventListener("input", () => { remember(); later(); });
-  $("swatches").addEventListener("click", e => {
+  for (const row of rows) row.addEventListener("click", e => {
     if (!e.target.dataset.color) return;
-    $("bg").value = e.target.dataset.color;
-    remember(); paintOutside();
+    $(row.dataset.for).value = e.target.dataset.color;
+    remember(); update();
   });
   $("tab-label").addEventListener("click", () => { show("label"); remember(); });
   $("tab-calendar").addEventListener("click", () => { show("calendar"); remember(); });

@@ -4,9 +4,11 @@
 
 const FONT = '"MyLabel"';
 const W = 900;
-const INK = [27, 25, 28];          // 라벨 사진의 검정에 가까운 색
 const RED = [194, 54, 43];
 const WEEKDAYS = "일월화수목금토";
+
+const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));          // "#1b191c" → [27, 25, 28]
+const brightness = hex => { const [r, g, b] = rgb(hex); return (r * 0.3 + g * 0.59 + b * 0.11) / 255; };   // 0 검정 ~ 1 흰색
 
 function makeCanvas(w, h) {        // [Canvas] 화면에 안 보이는 작업용 캔버스
   const c = document.createElement("canvas");
@@ -155,13 +157,14 @@ function drawInk(target, items, scale, color, amount) {
 }
 
 // ---------- 천 질감 ----------
-function drawFabric(ctx, height, scale) {
+function drawFabric(ctx, height, scale, cloth) {
+  const shine = 0.06 + 0.5 * brightness(cloth) ** 3;         // 어두운 천에 흰 줄이 진하면 줄무늬처럼 보여서 약하게 한다
   ctx.save();
   ctx.scale(scale, scale);
   for (let y = 0; y < height; y += 6) {                      // 가로 골: 밝은 줄과 어두운 줄이 번갈아 나온다
     ctx.fillStyle = `rgba(70, 66, 60, ${0.06 + random(1, y) * 0.04})`;
     ctx.fillRect(0, y, W, 2.4);
-    ctx.fillStyle = "rgba(255, 255, 255, .5)";
+    ctx.fillStyle = `rgba(255, 255, 255, ${shine})`;
     ctx.fillRect(0, y + 3, W, 1.6);
   }
   ctx.fillStyle = "rgba(70, 66, 60, .035)";
@@ -170,15 +173,15 @@ function drawFabric(ctx, height, scale) {
 }
 
 // 전체 그리기. width는 결과의 가로 픽셀.
-function draw(canvas, layout, width, { ink, fabric }) {
+function draw(canvas, layout, width, { ink, fabric, cloth, letter }) {
   const scale = width / W;
   canvas.width = Math.round(width);
   canvas.height = Math.round(layout.height * scale);
   const ctx = canvas.getContext("2d");
-  ctx.fillStyle = fabric ? "#f5f4f0" : "#ffffff";
+  ctx.fillStyle = cloth;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
-  if (fabric) drawFabric(ctx, layout.height, scale);
-  drawInk(ctx, layout.items.filter(i => !i.red), scale, INK, ink);
+  if (fabric) drawFabric(ctx, layout.height, scale, cloth);
+  drawInk(ctx, layout.items.filter(i => !i.red), scale, rgb(letter), ink);
   drawInk(ctx, layout.items.filter(i => i.red), scale, RED, ink);
   return canvas;
 }
