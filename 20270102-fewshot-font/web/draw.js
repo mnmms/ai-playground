@@ -80,7 +80,7 @@ function layoutCalendar({ year, month, memo, red }) {
   const days = new Date(year, month, 0).getDate();           // 다음 달 0일 = 이번 달 마지막 날
   const weeks = Math.ceil((first + days) / 7);
   const x = d => 117 + d * 111;
-  items.push({ text: month + "월", x: 82, y: 156, px: 104, bold: 2 });
+  items.push({ text: month + "월", x: 82, y: 156, px: 104 });    // 굵게 덧그리면 "월"의 좁은 틈이 메워져 네모로 보인다
   items.push({ text: String(year), x: 818, y: 156, px: 52, align: "right" });
   [...WEEKDAYS].forEach((text, d) =>
     items.push({ text, x: x(d), y: 260, px: 42, align: "center", red: red && !d }));
@@ -92,7 +92,7 @@ function layoutCalendar({ year, month, memo, red }) {
       align: "center", red: red && cell % 7 === 0 });
   }
   if (memo.trim()) items.push({ text: memo.trim(), x: W / 2, y: 836, px: 42, align: "center", max: 740 });
-  return { height: W, items };
+  return { height: W, items, soften: 0.5 };                  // 요일 글자가 작아서 번짐을 절반만 준다. 다 주면 "월"이 뭉친다
 }
 
 // ---------- 잉크 번짐 ----------
@@ -175,6 +175,7 @@ function drawFabric(ctx, height, scale, cloth) {
 // 전체 그리기. width는 결과의 가로 픽셀.
 function draw(canvas, layout, width, { ink, fabric, cloth, letter }) {
   const scale = width / W;
+  ink *= layout.soften ?? 1;
   canvas.width = Math.round(width);
   canvas.height = Math.round(layout.height * scale);
   const ctx = canvas.getContext("2d");
