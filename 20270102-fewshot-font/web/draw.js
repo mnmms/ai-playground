@@ -179,8 +179,28 @@ function noise(x, y) {
   return top * (1 - v) + low * v - 0.5;
 }
 
-// 글자를 그린 뒤: 흐리게 → 자리마다 다른 기준으로 다시 또렷하게. 모서리가 둥글어지고 획이 살짝 퍼진다.
-function drawInk(target, items, scale, color, amount) {
+// 천의 골 높이. 솟은 실은 +, 골 사이는 -로, 라벨 가로 w픽셀에 맞춘 정사각형 한 조각이다.
+// 천 그림과 같은 조각에서 읽어야 번짐이 골과 정확히 겹친다. 막대를 끌 때마다 다시 계산하지 않게 마지막 것을 기억해 둔다.
+let ridge = { w: 0 };
+function ridges(w, scale) {
+  if (ridge.w === w) return ridge.map;
+  const ctx = makeCanvas(w, w).getContext("2d", { willReadFrequently: true });
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(weaveTile(), 0, 0, w, w);
+  const px = ctx.getImageData(0, 0, w, w).data;
+  let map = new Float32Array(w * w), sum = 0, square = 0;
+  for (let i = 0; i < map.length; i++) map[i] = (px[i * 4] > 128 ? 1 : -1) * px[i * 4 + 3] / 255;
+  map = blur(map, w, w, 0.9 * scale);                        // 올 하나하나가 아니라 골을 따라 번지게 살짝 흐린다
+  for (const v of map) { sum += v; square += v * v; }
+  const mean = sum / map.length, dev = Math.sqrt(square / map.length - mean * mean);
+  for (let i = 0; i < map.length; i++) map[i] = Math.max(-2, Math.min(2, (map[i] - mean) / dev));
+  ridge = { w, map };
+  return map;
+}
+
+// 글자를 그린 뒤 천에 스민 것처럼 바꾼다: 흐리게 → 골마다 살짝 어긋나게 → 솟은 실에는 더, 골 사이에는 덜 묻게.
+// amount: 0이면 또렷한 글자, 0.25면 라벨 사진과 비슷한 번짐, 1이면 결이 강하게 드러나는 번짐
+function drawInk(target, items, scale, color, amount, fabric) {
   if (!items.length) return;
   const w = target.canvas.width, h = target.canvas.height;
   const layer = makeCanvas(w, h), ctx = layer.getContext("2d", { willReadFrequently: true });
@@ -196,18 +216,27 @@ function drawInk(target, items, scale, color, amount) {
   const image = ctx.getImageData(0, 0, w, h), px = image.data;
   let alpha = new Float32Array(w * h);
   for (let i = 0; i < alpha.length; i++) alpha[i] = px[i * 4 + 3] / 255;
-  // 25까지는 흐리지 않고, 그 위부터 0에서 늘린다. 한 번에 늘리면 획 사이가 좁은 받침부터 메워진다
-  const over = Math.max(0, amount - 0.25) / 0.75;
-  const grow = over ** 0.6;                                  // 막대를 조금만 올려도 티가 나게 앞쪽을 키운다
-  const soft = over > 0 ? blur(alpha.slice(), w, h, over ** 0.4 * 1.5 * scale) : alpha;    // blur는 받은 배열을 고쳐 쓰므로 복사해서 준다
-  const crowd = over > 0 ? blur(alpha, w, h, 5 * scale) : alpha;    // 둘레에 획이 얼마나 빽빽한지
+  const start = Math.min(1, amount / 0.25);                  // 0에서 0.25까지 서서히 켠다
+  const power = amount < 0.25 ? 0.8 * start : 0.8 + (amount - 0.25) * 1.2;
+  const soft = amount > 0 ? blur(alpha, w, h, start * (1.05 + 0.3 * power) * scale) : alpha;
+  const map = fabric && amount > 0 ? ridges(w, scale) : null;    // 천 질감을 끄면 골 무늬 없이 번지기만 한다
+  const rib = W / 80;                                        // 골 간격. weaveTile의 ribs와 같다
+  const sway = Float32Array.from({ length: w }, (_, x) => noise(x / scale / 400, 3) * 6 + noise(x / scale / 80, 8) * 1.5);
+  const at = (x, y) => soft[Math.min(h - 1, Math.max(0, y)) * w + Math.min(w - 1, Math.max(0, x))];
   for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
     let a = soft[i];
-    if (amount > 0 && a > 0 && a < 1) {
-      // 기준을 낮추면 획이 두꺼워진다. 빽빽한 곳(받침)은 덜 낮춰야 다른 글자와 똑같이 번진다
-      const limit = 0.46 - Math.min(amount, 0.25) * 0.1 - grow * (0.2 - Math.max(0, crowd[i] - 0.35) * 0.5) + noise(x / scale / 9, y / scale / 9) * Math.min(amount, 0.5) * 0.35;
-      a = Math.min(1, Math.max(0, (a - limit) / 0.3 + 0.5));
-    }
+    if (amount > 0 && a > 0.001) {                           // 글자에서 먼 곳은 건너뛴다. 화면 대부분이 빈 천이라 훨씬 빨라진다
+      const ux = x / scale, uy = y / scale, b = map ? map[(y % w) * w + x] : 0;
+      if (a < 0.999) {
+        const row = Math.floor((uy + sway[x]) / rib + 80);
+        const fx = x + (noise(ux / 26, row * 7.3) + noise(ux / 6, uy / 4) * 0.3) * power * scale;    // 골마다 좌우로 조금씩 어긋난다
+        const left = Math.floor(fx), part = fx - left, line = Math.round(y + noise(ux / 12, row * 3.1) * 0.6 * power * scale);
+        a = at(left, line) * (1 - part) + at(left + 1, line) * part;
+      }
+      a = Math.min(1, Math.max(0, (a - (0.425 - b * 0.05 * power)) / 0.55 + 0.5));
+      a = a * a * (3 - 2 * a);
+      a *= Math.min(1, 1 - 0.055 * start + b * 0.022 * power + noise(ux / 14, uy / 14) * 0.04 * power);    // 잉크 안에 천 결이 살짝 비친다
+    } else if (amount > 0) a = 0;
     px[i * 4] = color[0]; px[i * 4 + 1] = color[1]; px[i * 4 + 2] = color[2]; px[i * 4 + 3] = a * 255;
   }
   ctx.putImageData(image, 0, 0);
@@ -260,9 +289,9 @@ function draw(canvas, layout, width, { ink, titleInk, fabric, cloth, letter, hol
   ctx.fillStyle = cloth;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   if (fabric) drawFabric(ctx, layout.height, scale);
-  drawInk(ctx, layout.items.filter(i => i.title), scale, rgb(letter), titleInk);
-  drawInk(ctx, layout.items.filter(i => !i.red && !i.title), scale, rgb(letter), ink);
-  drawInk(ctx, layout.items.filter(i => i.red), scale, rgb(holiday), ink);
+  drawInk(ctx, layout.items.filter(i => i.title), scale, rgb(letter), titleInk, fabric);
+  drawInk(ctx, layout.items.filter(i => !i.red && !i.title), scale, rgb(letter), ink, fabric);
+  drawInk(ctx, layout.items.filter(i => i.red), scale, rgb(holiday), ink, fabric);
   return canvas;
 }
 
