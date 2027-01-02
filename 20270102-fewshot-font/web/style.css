@@ -49,8 +49,7 @@ button:disabled { opacity: .5; cursor: default; }
 #stage { position: sticky; top: 0; height: 100vh; height: 100dvh; display: flex; flex-direction: column; align-items: center;
   justify-content: center; gap: 16px; padding: 28px; background: var(--stage); color: var(--on-stage); }
 #preview { display: block; max-width: 100%; max-height: calc(100% - 44px); box-shadow: 0 2px 3px #0003, 0 14px 28px #0004; }
-#caption { margin: 0; text-align: center; }
-#caption.hint { opacity: .55; font-size: 14px; }                /* 저장되지 않는 도움말이라 흐리게 */
+#caption { margin: 0; text-align: center; font-size: 14px; opacity: .35; }    /* 저장되지 않는 안내라 흐리게 */
 
 label[data-value] { display: flex; justify-content: space-between; }
 label[data-value]::after { content: attr(data-value); font-variant-numeric: tabular-nums; }    /* 막대의 지금 수치 */

@@ -78,7 +78,6 @@
     draw($("preview"), now, width, look());
     $("caption").textContent = mode === "calendar" ? `실제 크기 ${$("mm").value / 10}×${$("mm").value / 10}cm`
       : now.title ? "제목을 끌어 옮기고, 모서리를 끌어 크기를 바꿔요" : "";
-    $("caption").classList.toggle("hint", mode !== "calendar");
     for (const bar of document.querySelectorAll("input[type=range]")) bar.labels[0].dataset.value = bar.value;    // 막대 제목 오른쪽에 보일 수치
     placeBox(now);                                          // 안내 문구가 들어가면 카드가 밀리므로 그 뒤에 맞춘다
     $("preview").setAttribute("aria-label", mode === "calendar"
