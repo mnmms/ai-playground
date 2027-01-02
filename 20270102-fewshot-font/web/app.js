@@ -340,6 +340,23 @@
     return "저장했어요. 인쇄할 때 배율은 100%로 해 주세요.";
   }));
 
+  // ---------- 맞춤법 검사 ----------
+  // 지금 보는 탭의 글을 복사하고 네이버 맞춤법 검사기를 새 탭으로 연다. 글을 주소로 보내지 않으므로, 직접 붙여넣어야 검사기로 간다.
+  const SPELL_URL = "https://search.naver.com/search.naver?query=" + encodeURIComponent("맞춤법 검사기");
+  const SPELL_MAX = 300;                                     // 네이버 검사기가 한 번에 받는 글자 수
+  $("spell").addEventListener("click", async () => {
+    const text = (mode === "calendar" ? [$("memo").value] : [$("title").value, $("body").value]).map(t => t.trim()).filter(Boolean).join("\n");
+    if (!text) { $("status").textContent = "검사할 글을 먼저 써 주세요."; return; }
+    let copied = true;
+    try { await navigator.clipboard.writeText(text); }       // [Web API Clipboard] 새 탭이 먼저 열리면 복사가 막혀서 복사부터 한다
+    catch { copied = false; }
+    const tab = window.open(SPELL_URL, "_blank");
+    if (tab) tab.opener = null;                              // 새 탭이 이 화면을 건드리지 못하게 한다
+    $("status").textContent = (copied ? "글을 복사했어요. " : "글을 복사하지 못했어요. 직접 복사해 주세요. ")
+      + (tab ? "새 탭의 검사기에 붙여넣으세요(Ctrl+V)." : "새 탭이 막혔어요. 네이버에서 '맞춤법 검사기'를 검색해 붙여넣으세요.")
+      + (text.length > SPELL_MAX ? ` ${text.length}자라서 ${SPELL_MAX}자씩 나눠 검사해야 해요.` : "");
+  });
+
   // ---------- 시작 ----------
   $("form").addEventListener("submit", e => e.preventDefault());
   $("form").addEventListener("input", () => { remember(); later(); });

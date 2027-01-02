@@ -42,7 +42,8 @@ button:disabled { opacity: .5; cursor: default; }
 #palette [aria-pressed=true] { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--ink); }
 .pick { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .pick input { width: 72px; height: 44px; padding: 4px; border: 1px solid var(--line); border-radius: 6px; background: transparent; cursor: pointer; }
-.save { display: flex; gap: 10px; margin-top: 18px; }
+#spell { width: 100%; margin-top: 18px; }
+.save { display: flex; gap: 10px; margin-top: 10px; }
 .save button { flex: 1; }
 #status { min-height: 24px; margin: 10px 0 0; color: var(--soft); }
 
