@@ -206,21 +206,25 @@ function drawInk(target, items, scale, color, amount) {
 
 // ---------- 천 질감 ----------
 // 천 한 조각(900x900)의 밝고 어두움만 담은 투명 그림. 색이 없어서 어떤 천 색 위에도 얹을 수 있다.
-// 실제 평직처럼 세로실과 가로실이 한 칸마다 번갈아 위로 올라온다. 계산이 오래 걸려 한 번만 만들어 다시 쓴다.
+// 동글동글한 올이 한 줄마다 반 칸씩 엇갈려 촘촘히 박힌 모양이다. 계산이 오래 걸려 한 번만 만들어 다시 쓴다.
 let weave = null;
 function weaveTile() {
   if (weave) return weave;
-  const size = W * 2, thread = 10;                           // 실 한 가닥 = 10픽셀 = 라벨 단위 5
+  const size = W * 2, wide = size / 100, tall = size / 116;   // 올의 지름과 줄 간격(픽셀). 줄 간격이 지름의 0.86배라 원끼리 꼭 맞물린다
   weave = makeCanvas(size, size);
   const ctx = weave.getContext("2d"), image = ctx.createImageData(size, size), px = image.data;
   for (let y = 0, i = 0; y < size; y++) for (let x = 0; x < size; x++, i += 4) {
-    const u = (x + noise(x / 90, y / 40) * 5) / thread, v = (y + noise(x / 40 + 50, y / 90) * 5) / thread;    // 실이 살짝 구불거린다
-    const col = Math.floor(u), row = Math.floor(v), fu = u - col, fv = v - row;
-    const up = (col + row) % 2 === 0;                        // true면 세로실이 위
-    const across = up ? fu : fv, along = up ? fv : fu;
-    const round = Math.sin(Math.PI * across), arch = Math.sin(Math.PI * along);    // 실은 가운데가 볼록하고, 다른 실 밑으로 들어가는 끝은 어둡다
-    const own = up ? random(col, 7) + noise(col * 3.7, y / 70) : random(3, row) + noise(x / 70, row * 3.7);    // 실마다 다른 밝기와 굵기 변화
-    const light = (round * 0.6 + arch * 0.4 - 0.72) * 0.34 + (own - 0.5) * 0.1 + (random(x, y) - 0.5) * 0.05 + noise(x / 260, y / 260) * 0.05;
+    const sx = x + noise(x / 60, y / 60) * 5, sy = y + noise(x / 60 + 50, y / 60) * 5;    // 자로 잰 듯하지 않게 살짝 흔든다
+    let near = 9, row = 0, col = 0, dx = 0, dy = 0;
+    const base = Math.floor(sy / tall - 0.5);
+    for (let r = base; r < base + 2; r++) {                  // 위아래 두 줄에서 가장 가까운 올을 찾는다
+      const shift = r & 1 ? 0.5 : 0, k = Math.round(sx / wide - shift);
+      const ex = (sx / wide - shift - k) * 2, ey = (sy / tall - r - 0.5) * tall / wide * 2, far = ex * ex + ey * ey;    // 올 가운데가 0, 둘레가 1
+      if (far < near) { near = far; row = r; col = k; dx = ex; dy = ey; }
+    }
+    const dome = Math.sqrt(Math.max(0, 1 - near * 0.95));    // 공처럼 가운데가 볼록하고 둘레와 틈은 어둡다
+    const light = (dome - 0.62) * 0.3 - (dx + dy) * 0.03       // 왼쪽 위에서 빛이 온다
+      + (random(col, row) - 0.5) * 0.07 + (random(x, y) - 0.5) * 0.04 + noise(x / 260, y / 260) * 0.04;    // 올마다 밝기 차이, 잔털, 큰 얼룩
     const tone = light > 0 ? 255 : 45;
     px[i] = px[i + 1] = px[i + 2] = tone;
     px[i + 3] = Math.min(1, Math.abs(light)) * 255;
@@ -232,7 +236,7 @@ function weaveTile() {
 function drawFabric(ctx, height, scale) {
   ctx.save();
   ctx.scale(scale, scale);
-  ctx.imageSmoothingQuality = "high";                        // [Canvas] 작게 줄일 때 실이 물결무늬로 보이지 않게
+  ctx.imageSmoothingQuality = "high";                        // [Canvas] 작게 줄일 때 올이 물결무늬로 보이지 않게
   for (let y = 0; y < height; y += W) ctx.drawImage(weaveTile(), 0, y, W, W);
   ctx.restore();
 }
