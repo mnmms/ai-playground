@@ -6,7 +6,7 @@ models: [MX-Font]
 stack: [Python, uv, fontTools, Canvas, PyTorch, Jupyter, potracer]
 status: wip
 run: "web/index.html을 브라우저로 열기"
-demo: [demo/web_phrase.png, demo/web_calendar.png, demo/1_flatten.png, demo/3_ai_vs_edit.png]
+demo: [demo/web_edit.png, demo/web_phrase.png, demo/web_calendar.png, demo/1_flatten.png, demo/3_ai_vs_edit.png]
 cost:
 verdict:
 ---
