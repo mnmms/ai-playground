@@ -137,8 +137,10 @@ function layoutCalendar({ year, month, memo, red, showHolidays, heavy }) {
 
 // 상자 흐림을 세 번 하면 가우시안 흐림과 거의 같다. ctx.filter는 사파리에서 안 될 수 있어 직접 계산한다.
 function blur(src, w, h, sigma) {
-  const r = Math.round(sigma);
-  if (r < 1) return src;
+  // 반올림하면 번짐이 0, 1, 2단계로만 바뀌고 창 크기마다 달라 보인다. 그래서 맨 끝 칸을 edge(0~1)만큼만 섞어 소수까지 맞춘다.
+  const v = sigma * sigma / 3;                               // 세 번 나눠 흐리므로 한 번에 필요한 퍼짐(분산)
+  const r = Math.floor((Math.sqrt(1 + 12 * v) - 1) / 2);
+  const edge = (2 * r + 1) * (v - r * (r + 1) / 3) / (2 * ((r + 1) ** 2 - v)), size = 2 * r + 1 + 2 * edge;
   let a = src, b = new Float32Array(src.length);
   const pass = (count, length, stepLine, step) => {
     for (let l = 0; l < count; l++) {
@@ -146,8 +148,9 @@ function blur(src, w, h, sigma) {
       let sum = 0;
       for (let i = -r; i <= r; i++) sum += a[o + Math.min(length - 1, Math.max(0, i)) * step];
       for (let i = 0; i < length; i++) {
-        b[o + i * step] = sum / (2 * r + 1);
-        sum += a[o + Math.min(length - 1, i + r + 1) * step] - a[o + Math.max(0, i - r) * step];
+        const next = a[o + Math.min(length - 1, i + r + 1) * step];
+        b[o + i * step] = (sum + edge * (next + a[o + Math.max(0, i - r - 1) * step])) / size;
+        sum += next - a[o + Math.max(0, i - r) * step];
       }
     }
     [a, b] = [b, a];
@@ -186,11 +189,13 @@ function drawInk(target, items, scale, color, amount) {
   const image = ctx.getImageData(0, 0, w, h), px = image.data;
   let alpha = new Float32Array(w * h);
   for (let i = 0; i < alpha.length; i++) alpha[i] = px[i * 4 + 3] / 255;
-  const soft = amount > 0 ? blur(alpha, w, h, amount * 3.2 * scale) : alpha;
+  // 25까지는 흐리지 않고, 그 위부터 0에서 천천히 늘린다. 한 번에 늘리면 획 사이가 좁은 받침부터 메워진다
+  const over = Math.max(0, amount - 0.25) / 0.75;
+  const soft = over > 0 ? blur(alpha, w, h, over * 1.6 * scale) : alpha;
   for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
     let a = soft[i];
     if (amount > 0 && a > 0 && a < 1) {
-      const limit = 0.46 - amount * 0.1 + noise(x / scale / 9, y / scale / 9) * amount * 0.35;
+      const limit = 0.46 - Math.min(amount, 0.25) * 0.1 + noise(x / scale / 9, y / scale / 9) * Math.min(amount, 0.5) * 0.35;
       a = Math.min(1, Math.max(0, (a - limit) / 0.3 + 0.5));
     }
     px[i * 4] = color[0]; px[i * 4 + 1] = color[1]; px[i * 4 + 2] = color[2]; px[i * 4 + 3] = a * 255;
