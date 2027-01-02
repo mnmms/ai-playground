@@ -59,9 +59,11 @@ function layoutLabel({ title, body, mark, size, titleHeavy, bodyHeavy }) {
   const px = 48 * size, step = 57.5 * size;
   ctx.font = fontOf(px, bodyHeavy);
   let n = 0;
+  const count = body.split("\n").filter(l => l.trim()).length;
+  const widest = Math.max(0, ...Array.from({ length: count }, (_, i) => ctx.measureText(i + 1 + ". ").width));
   for (const raw of body.replace(/\s+$/, "").split("\n")) {
-    const head = !raw.trim() || mark === "none" ? "" : (mark === "dash" ? "-" : number(++n)) + " ";   // 빈 줄에는 안 붙인다
-    const indent = ctx.measureText(head).width;
+    const head = !raw.trim() || mark === "none" ? "" : (mark === "dash" ? "-" : mark === "plain" ? ++n + "." : number(++n)) + " ";   // 빈 줄에는 안 붙인다
+    const indent = head && mark === "plain" ? widest : ctx.measureText(head).width;    // 숫자마다 폭이 달라서 가장 넓은 번호에 글 시작 위치를 맞춘다
     wrap(ctx, raw, W - left - right - indent).forEach((text, i) => {
       if (head && !i) items.push({ text: head, x: left, y: y + step * 0.79, px, heavy: bodyHeavy });
       items.push({ text, x: left + indent, y: y + step * 0.79, px, heavy: bodyHeavy });      // 이어지는 줄은 앞 표시만큼 들여쓴다
