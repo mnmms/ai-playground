@@ -44,6 +44,18 @@ uv run python make_font.py                        # 자주 쓰는 한글 2,350�
 
 `outputs/MyLabel.ttf`가 나옵니다. 설치하면 피그마나 워드에서도 쓸 수 있습니다. 만들지 않은 한글은 원티드 산스 모양으로 남습니다.
 
+## 글귀 라벨 · 캘린더 만들기
+
+```bash
+uv run playwright install --with-deps chromium     # 처음 한 번만
+uv run python make_image.py label --text templates/phrase.txt
+uv run python make_image.py calendar --month 2027-02 --phrase "천천히 해도 괜찮아"
+```
+
+`outputs/`에 PNG와 인쇄용 PDF가 생깁니다. 캘린더는 A4 가로이고 공휴일 표시는 없습니다. 번짐 세기는 `--wobble`(흔들림), `--blur`(흐림)로 바꿉니다.
+
+새 모양은 `templates/`에 HTML을 추가해 늘립니다.
+
 ## 추론만 해 보기
 
 Windows PowerShell · macOS 같은 명령입니다.
