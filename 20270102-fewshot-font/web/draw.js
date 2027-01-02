@@ -177,12 +177,14 @@ function drawInk(target, items, scale, color, amount) {
   const image = ctx.getImageData(0, 0, w, h), px = image.data;
   let alpha = new Float32Array(w * h);
   for (let i = 0; i < alpha.length; i++) alpha[i] = px[i * 4 + 3] / 255;
-  const soft = amount > 0 ? blur(alpha, w, h, Math.sqrt(amount) * 3.6 * scale) : alpha;    // 제곱근: 끝까지 올려도 글자가 읽히고, 25에서 처음 라벨 느낌이 난다
+  const sigma = amount * 3.6 * scale;                        // 막대에 비례해 0부터 천천히 번진다
+  const soft = amount > 0 ? blur(alpha, w, h, sigma) : alpha;
+  const sharp = Math.min(3.3, Math.sqrt(1 + 6.3 * sigma * sigma));    // 흐려진 만큼만 다시 또렷하게. 더 세게 하면 번짐이 약해도 획이 두껍고 거칠어진다
   for (let y = 0, i = 0; y < h; y++) for (let x = 0; x < w; x++, i++) {
     let a = soft[i];
     if (amount > 0 && a > 0 && a < 1) {
-      const limit = 0.46 - amount * 0.1 + noise(x / scale / 9, y / scale / 9) * amount * 0.35;
-      a = Math.min(1, Math.max(0, (a - limit) / 0.3 + 0.5));
+      const limit = 0.5 - amount * 0.14 + noise(x / scale / 9, y / scale / 9) * amount * 0.35;
+      a = Math.min(1, Math.max(0, (a - limit) * sharp + 0.5));
     }
     px[i * 4] = color[0]; px[i * 4 + 1] = color[1]; px[i * 4 + 2] = color[2]; px[i * 4 + 3] = a * 255;
   }
