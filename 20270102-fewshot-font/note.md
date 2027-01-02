@@ -3,7 +3,7 @@ date: 2027-01-02
 title: 라벨 글씨체로 내 폰트 만들기 (MX-Font)
 kind: try
 models: [MX-Font]
-stack: [Python, uv, PyTorch, Jupyter]
+stack: [Python, uv, PyTorch, Jupyter, potracer, fontTools, Playwright]
 status: wip
 run: "uv run jupyter lab label_font_train.ipynb"
 demo: [demo/result.png, demo/compare_label.png, demo/compare_new.png]
@@ -33,9 +33,10 @@ verdict:
 - CPU 학습은 2장 묶음 한 번에 약 7초라 실제 학습은 GPU로 해야 함. 10번 학습으로는 ㅇ이 아직 ㅁ으로 나옴
 - 라벨 글자 높이가 28px뿐이라 그대로 예시로 쓰면 번진 모양까지 글씨체로 배움 → 일부러 번지게 만든 예시로 학습해 번짐을 무시하게 함
 - 숫자가 좋아도 글자가 틀릴 수 있음: ㅇ 정확도 78%인데 눈으로 보면 라벨 글씨체에서는 ㅇ이 거의 ㅁ
+- 만든 폰트가 글자 대신 검은 네모로 나옴: potracer는 참(True)을 흰색으로 봄 → 조건을 반대로 넣어 해결
 
 ## 다음에 해 볼 것
 
 - 노트북 GPU로 전체 학습 후 A · B · C 비교
-- 한글 2,350자 생성 → TTF, 숫자와 ①~⑩ 추가
-- 글귀 라벨과 먼슬리 캘린더 템플릿
+- 학습한 모델로 한글 2,350자 폰트 만들고 잘못 그린 글자 확인
+- 글귀 라벨과 캘린더를 실제로 인쇄해 보기

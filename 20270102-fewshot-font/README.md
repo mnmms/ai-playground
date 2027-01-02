@@ -33,6 +33,17 @@ uv run jupyter lab label_font_train.ipynb
 
 macOS는 같은 명령이지만 CPU로 돌아갑니다.
 
+## 폰트 만들기
+
+학습이 끝나 `outputs/model_C.pth`가 생긴 뒤 실행합니다.
+
+```bash
+uv run python make_font.py --chars "오히려 좋아"   # 먼저 몇 글자만 확인
+uv run python make_font.py                        # 자주 쓰는 한글 2,350자
+```
+
+`outputs/MyLabel.ttf`가 나옵니다. 설치하면 피그마나 워드에서도 쓸 수 있습니다. 만들지 않은 한글은 원티드 산스 모양으로 남습니다.
+
 ## 추론만 해 보기
 
 Windows PowerShell · macOS 같은 명령입니다.
@@ -57,4 +68,4 @@ Colab: [열기](https://colab.research.google.com/github/mnmms/ai-playground/blo
 
 ## 라이선스
 
-MX-Font 코드와 가중치: MIT (NAVER Corp.). 폰트: Google Fonts와 원티드 산스, 모두 OFL. 라벨 사진은 남의 상품 사진이라 올리지 않습니다. 모델과 폰트는 실행할 때 내려받고 이 레포에는 넣지 않습니다.
+MX-Font 코드와 가중치: MIT (NAVER Corp.). 폰트: Google Fonts와 원티드 산스, 모두 OFL. potracer는 GPL. 라벨 사진은 남의 상품 사진이라 올리지 않습니다. 모델과 폰트는 실행할 때 내려받고 이 레포에는 넣지 않습니다.

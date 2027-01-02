@@ -21,6 +21,7 @@ MX_SHA256 = "dcbcb6438d9b1e3230551bc78fcf64ec5454a01734502bdeac410d2f5c404119"
 # 폰트는 모두 OFL(수정·사용이 자유로운 공개 라이선스). 커밋을 고정해 나중에도 같은 파일을 받는다.
 GF = "https://raw.githubusercontent.com/google/fonts/d50d12f162efc7bde4ce60f64b03949c56c9f317/ofl/"
 WANTED = "https://raw.githubusercontent.com/wanteddev/wanted-sans/02c9b822349c188ada95f9e2d90c2ed18f853235/packages/wanted-sans/fonts/ttf/WantedSans-SemiBold.ttf"
+WANTED_BOLD = WANTED.replace("SemiBold", "ExtraBold")      # ①~⑳ 안의 작은 숫자용. 줄이면 얇아져서 더 굵은 것을 쓴다
 SOURCE_FONT = "WantedSans-SemiBold"         # 글자의 뼈대. 라벨과 가장 닮은 공개 폰트라서 골랐다
 TEST_FONTS = ["jua/Jua-Regular", "blackhansans/BlackHanSans-Regular",
               "gowunbatang/GowunBatang-Regular", "nanumpenscript/NanumPenScript-Regular"]
@@ -42,7 +43,7 @@ def prepare():
     if not MX.exists():
         subprocess.run(["git", "clone", "-q", "https://github.com/clovaai/mxfont", str(MX)], check=True)
     subprocess.run(["git", "-C", str(MX), "checkout", "-q", MX_COMMIT], check=True)
-    urls = {stem(n): f"{GF}{n}.ttf" for n in TRAIN_FONTS + TEST_FONTS} | {SOURCE_FONT: WANTED}
+    urls = {stem(n): f"{GF}{n}.ttf" for n in TRAIN_FONTS + TEST_FONTS} | {SOURCE_FONT: WANTED, "WantedSans-ExtraBold": WANTED_BOLD}
     for name, url in urls.items():
         path = FONT_DIR / f"{name}.ttf"
         if not path.exists():
