@@ -5,7 +5,6 @@
 const FONT = '"MyLabel"';
 const fontOf = (px, heavy) => `${heavy ? "bold " : ""}${px}px ${FONT}`;    // 굵게는 따로 만든 굵은 폰트를 쓴다. 획을 덧그리면 "월" 같은 글자가 뭉친다
 const W = 900;
-const TITLE_WOL = "\uE000";        // 달력 제목용 정사각형 "월". font/build_font.py의 add_title_wol이 넣어 둔 글자
 const WEEKDAYS = "일월화수목금토";
 
 const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));          // "#1b191c" → [27, 25, 28]
@@ -124,7 +123,7 @@ function layoutCalendar({ year, month, memo, memoSpace = 0, red, showHolidays, h
   const days = new Date(year, month, 0).getDate();           // 다음 달 0일 = 이번 달 마지막 날
   const weeks = Math.ceil((first + days) / 7);
   const x = d => 117 + d * 111;
-  items.push({ text: month + TITLE_WOL, x: 82, y: 156, px: 104 });
+  items.push({ text: month + "월", x: 82, y: 156, px: 104 });
   items.push({ text: String(year), x: 818, y: 156, px: 52, align: "right" });
   [...WEEKDAYS].forEach((text, d) =>
     items.push({ text, x: x(d), y: 260, px: 42, align: "center", red: red && !d }));

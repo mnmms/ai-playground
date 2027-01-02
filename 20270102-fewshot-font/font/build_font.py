@@ -10,7 +10,7 @@
     1. '되, 최, 쉬, 귀'처럼 가로 모음 옆에 세로 모음이 붙는 글자의 가로선을 편다 (flatten)
        원티드 산스는 이 선의 오른쪽 끝이 올라가는데 라벨은 일자다.
     2. ①~⑳을 라벨 비율로 새로 그린다 (add_circled)
-    3. 달력 제목에만 쓰는 '월'을 따로 그려 넣는다 (add_title_wol)
+    3. 달력 제목용으로 따로 그린 '월'을 넣는다 (add_title_wol). 지금 웹은 글귀와 같은 보통 '월'을 쓴다
 """
 import time
 import urllib.request
@@ -88,7 +88,7 @@ def ellipse(pen, cx, cy, rx, clockwise, ry=None):
     pen.closePath()
 
 
-TITLE_WOL = 0xE000                                          # 글자가 배정되지 않은 자리. web/draw.js가 이 번호로 부른다
+TITLE_WOL = 0xE000                                          # 글자가 배정되지 않은 자리. 지금 웹에서는 쓰지 않는다
 
 
 def add_title_wol(font):
