@@ -6,10 +6,11 @@
     font/MyLabelClean.ttf            컴퓨터에 설치해서 쓰는 폰트
     web/fonts/MyLabelClean.woff2     웹 화면이 쓰는 같은 폰트 (압축본)
 
-하는 일은 두 가지다.
+하는 일은 세 가지다.
     1. '되, 최, 쉬, 귀'처럼 가로 모음 옆에 세로 모음이 붙는 글자의 가로선을 편다 (flatten)
        원티드 산스는 이 선의 오른쪽 끝이 올라가는데 라벨은 일자다.
     2. ①~⑳을 라벨 비율로 새로 그린다 (add_circled)
+    3. 달력 제목에만 쓰는 '월'을 따로 그려 넣는다 (add_title_wol)
 """
 import time
 import urllib.request
@@ -76,14 +77,41 @@ def put(font, name, glyph, advance):
     font["hmtx"][name] = (round(advance), getattr(glyph, "xMin", 0))
 
 
-def ellipse(pen, cx, cy, r, clockwise):
-    k, s = 0.5523 * r, (-1 if clockwise else 1)             # 베지에 곡선 4개로 원을 그리는 상수
-    pen.moveTo((cx + r, cy))
-    pen.curveTo((cx + r, cy + s * k), (cx + k, cy + s * r), (cx, cy + s * r))
-    pen.curveTo((cx - k, cy + s * r), (cx - r, cy + s * k), (cx - r, cy))
-    pen.curveTo((cx - r, cy - s * k), (cx - k, cy - s * r), (cx, cy - s * r))
-    pen.curveTo((cx + k, cy - s * r), (cx + r, cy - s * k), (cx + r, cy))
+def ellipse(pen, cx, cy, rx, clockwise, ry=None):
+    ry = (rx if ry is None else ry) * (-1 if clockwise else 1)      # ry를 안 주면 원
+    kx, ky = 0.5523 * rx, 0.5523 * ry                       # 베지에 곡선 4개로 원을 그리는 상수
+    pen.moveTo((cx + rx, cy))
+    pen.curveTo((cx + rx, cy + ky), (cx + kx, cy + ry), (cx, cy + ry))
+    pen.curveTo((cx - kx, cy + ry), (cx - rx, cy + ky), (cx - rx, cy))
+    pen.curveTo((cx - rx, cy - ky), (cx - kx, cy - ry), (cx, cy - ry))
+    pen.curveTo((cx + kx, cy - ry), (cx + rx, cy - ky), (cx + rx, cy))
     pen.closePath()
+
+
+TITLE_WOL = 0xE000                                          # 글자가 배정되지 않은 자리. web/draw.js가 이 번호로 부른다
+
+
+def add_title_wol(font):
+    """달력 제목용 '월'. 원티드 산스는 세로획(224)이 가로획(150)보다 굵고 키가 커서, 달력 제목처럼 크게 쓰면 혼자 달라 보인다.
+    가로세로 1680인 정사각형 안에 모든 획을 170으로 그린다.
+    작은 글씨에서는 옆 글자보다 얇아 보여서 보통 '월'은 그대로 두고 따로 넣는다."""
+    pen = TTGlyphPen(None); q = Cu2QuPen(pen, 1.0)
+    t = 170
+    ellipse(q, 665, 1312, 465, True, 264); ellipse(q, 665, 1312, 465 - t, False, 264 - t)           # ㅇ
+    for shape in (
+        [(69, 848), (45, 1018), (1300, 1018), (1300, 848), (750, 848), (750, 638), (580, 638), (580, 848)],     # ㅜ
+        [(1060, 638), (1060, 808), (1520, 808), (1520, 1576), (1690, 1576), (1690, 638)],                       # ㅓ
+        [(300, 406), (300, 576), (1690, 576), (1690, 151), (470, 151), (470, 66), (1725, 66), (1725, -104),
+         (300, -104), (300, 321), (1520, 321), (1520, 406)],                                                    # ㄹ
+    ):
+        pen.moveTo(shape[0])
+        for point in shape[1:]:
+            pen.lineTo(point)
+        pen.closePath()
+    put(font, "wol.title", pen.glyph(), 1770)
+    for table in font["cmap"].tables:
+        if table.isUnicode():
+            table.cmap[TITLE_WOL] = "wol.title"
 
 
 def add_circled(font, bold):
@@ -141,6 +169,7 @@ def main():
             else:
                 missed.append(chr(code))
     add_circled(font, wanted("ExtraBold"))                  # 작은 숫자는 얇아 보여서 더 굵은 것을 쓴다
+    add_title_wol(font)
     out = rename(font, "My Label Clean", ROOT / "font")
     font.flavor = "woff2"                                   # 웹용 압축 형식
     font.save(ROOT / "web" / "fonts" / "MyLabelClean.woff2")
