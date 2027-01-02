@@ -54,7 +54,7 @@ function layoutLabel({ title, body, mark, size, titleHeavy, bodyHeavy, titleX, t
     const full = ctx.measureText(text).width, fit = Math.min(1, 760 / full);    // 긴 제목은 줄여서 한 줄에 넣는다
     px *= fit;
     wide = Math.max(wide, full * fit);
-    items.push({ text, x: W / 2, y: y + 54, px, align: "center", heavy: titleHeavy, bold: titleHeavy ? 0 : 1.2 });
+    items.push({ text, x: W / 2, y: y + 54, px, align: "center", title: true, heavy: titleHeavy, bold: titleHeavy ? 0 : 1.2 });
     y += 66;
   });
   if (titles.length) y += 63;
@@ -226,7 +226,7 @@ function drawFabric(ctx, height, scale) {
 }
 
 // 전체 그리기. width는 결과의 가로 픽셀.
-function draw(canvas, layout, width, { ink, fabric, cloth, letter, holiday }) {
+function draw(canvas, layout, width, { ink, titleInk, fabric, cloth, letter, holiday }) {
   const scale = width / W;
   ink *= layout.soften ?? 1;
   canvas.width = Math.round(width);
@@ -235,7 +235,8 @@ function draw(canvas, layout, width, { ink, fabric, cloth, letter, holiday }) {
   ctx.fillStyle = cloth;
   ctx.fillRect(0, 0, canvas.width, canvas.height);
   if (fabric) drawFabric(ctx, layout.height, scale);
-  drawInk(ctx, layout.items.filter(i => !i.red), scale, rgb(letter), ink);
+  drawInk(ctx, layout.items.filter(i => i.title), scale, rgb(letter), titleInk);
+  drawInk(ctx, layout.items.filter(i => !i.red && !i.title), scale, rgb(letter), ink);
   drawInk(ctx, layout.items.filter(i => i.red), scale, rgb(holiday), ink);
   return canvas;
 }
