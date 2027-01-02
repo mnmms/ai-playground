@@ -75,7 +75,15 @@ function layoutLabel({ title, body, mark, size, titleHeavy, bodyHeavy, titleX, t
   const height = Math.max(W, y + 90);
   const shift = (height - (y + 90)) / 2;                     // 글이 짧으면 세로 가운데로
   items.forEach(i => { i.y += shift; });
-  return { height, items, title: titles.length ? moveTitle(items.slice(0, titles.length), { wide, height, shift, titleX, titleY, titleScale }) : null };
+  // 글자의 실제 위아래 끝. 위 여백과 아래 여백을 눈에 보이는 대로 맞추는 데 쓴다
+  const edge = (i, side) => { ctx.font = fontOf(i.px, i.heavy); return ctx.measureText(i.text)["actualBoundingBox" + side]; };
+  const last = items.slice(titles.length).filter(i => i.text.trim());
+  const head = titles.length ? moveTitle(items.slice(0, titles.length), { wide, height, shift, titleX, titleY, titleScale }) : null;
+  if (head) {
+    head.up = head.cy - items[0].y + edge(items[0], "Ascent");                                // 제목 가운데에서 글자 위 끝까지
+    head.bottom = last.length ? Math.max(...last.map(i => i.y + edge(i, "Descent"))) : null;    // 글귀의 아래 끝
+  }
+  return { height, items, title: head };
 }
 
 // 제목 묶음을 끌어 놓은 만큼 옮기고 키운다. 글귀 자리는 그대로 두고, 라벨 밖으로는 못 나가게 한다.

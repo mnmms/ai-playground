@@ -74,9 +74,10 @@
     const now = layout();
     const width = Math.min(1200, Math.max(500, $("stage").clientWidth * Math.min(2, devicePixelRatio || 1)));
     draw($("preview"), now, width, look());
-    placeBox(now);
     $("caption").textContent = mode === "calendar" ? `실제 크기 ${$("mm").value / 10}×${$("mm").value / 10}cm`
       : now.title ? "제목을 끌어 옮기고, 모서리를 끌어 크기를 바꿔요" : "";
+    $("caption").classList.toggle("hint", mode !== "calendar");
+    placeBox(now);                                          // 안내 문구가 들어가면 카드가 밀리므로 그 뒤에 맞춘다
     $("preview").setAttribute("aria-label", mode === "calendar"
       ? `${currentYear()}년 ${$("month").value}월 달력 미리보기` : `미리보기: ${$("title").value} ${$("body").value}`);
   }
@@ -113,10 +114,18 @@
       width: t.w * k + pad * 2 + "px", height: t.h * k + pad * 2 + "px" });
   }
 
-  function guides(x, y) {                                    // 가운데에 맞았을 때만 보이는 안내선
-    const c = $("preview");
-    $("guide-x").hidden = !x;
-    $("guide-y").hidden = !y;
+  // 끄는 동안 가운데 선을 흐리게 보여 주고, 맞으면 진하게 한다. even은 위아래 여백이 같아진 자리의 여백 크기
+  function guides(show, x, y, even) {
+    const c = $("preview"), { k } = onScreen();
+    $("guide-x").hidden = $("guide-y").hidden = !show;
+    $("guide-x").classList.toggle("on", !!x);
+    $("guide-y").classList.toggle("on", !!y);
+    for (const [id, from] of [["guide-top", 0], ["guide-bottom", 1]]) {
+      const line = $(id);
+      line.hidden = !show || !even;
+      line.classList.add("on");
+      Object.assign(line.style, { top: c.offsetTop + (from ? c.clientHeight - even * k : even * k) - 0.75 + "px", left: c.offsetLeft + "px", width: c.clientWidth + "px" });
+    }
     Object.assign($("guide-x").style, { left: c.offsetLeft + c.clientWidth / 2 - 0.75 + "px", top: c.offsetTop + "px", height: c.clientHeight + "px" });
     Object.assign($("guide-y").style, { top: c.offsetTop + c.clientHeight / 2 - 0.75 + "px", left: c.offsetLeft + "px", width: c.clientWidth + "px" });
   }
@@ -143,11 +152,14 @@
     } else {
       let cx = now.title.cx + (e.clientX - drag.x) / k, cy = now.title.cy + (e.clientY - drag.y) / k;
       const midX = Math.abs(cx - W / 2) < near, midY = Math.abs(cy - now.height / 2) < near;
+      const gap = now.title.bottom === null ? 0 : now.height - now.title.bottom;              // 글귀 아래 여백
+      const even = !midY && gap > 0 && Math.abs(cy - now.title.up - gap) < near;
       if (midX) cx = W / 2;
       if (midY) cy = now.height / 2;
+      if (even) cy = gap + now.title.up;
       $("titlex").value = cx - W / 2;
       $("titley").value = cy - now.title.homeY;
-      guides(midX, midY);
+      guides(true, midX, midY, even && gap);
     }
     redraw();
   }
@@ -156,7 +168,7 @@
     if (!drag) return;
     drag = null;
     box.classList.remove("moving");
-    guides(false, false);
+    guides(false);
     settle();
   }
   box.addEventListener("pointermove", follow);
