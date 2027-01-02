@@ -1,97 +1,57 @@
-# 라벨 글씨체로 내 폰트 만들기 (MX-Font)
+# 내 라벨 폰트
 
-글자 몇 개를 보여 주면 그 글씨체로 다른 글자를 그리는 모델을 돌려 보고, 라벨 사진의 글씨체를 학습시킵니다. 계획은 [DESIGN.md](DESIGN.md), 결과 기록은 [note.md](note.md)에 있습니다.
+좋아하는 천 라벨의 글씨체로 폰트를 만들고, 그 폰트로 글귀와 다이어리용 작은 달력을 만듭니다.
 
-![결과](demo/result.png)
+![웹 화면](demo/web_phrase.png)
 
-## 준비물
+## 폴더 안내
 
-- 내 컴퓨터: [uv](https://docs.astral.sh/uv/), git, 인터넷(첫 실행 때 모델과 폰트를 받음). API 키는 필요 없음. 라벨 글씨체 학습에는 NVIDIA GPU 권장
-- Colab: 구글 계정만 있으면 됨
-
-## 바로 쓰기 (모델 없이, GPU 필요 없음)
-
-원티드 산스의 획을 라벨처럼 직접 고친 폰트입니다. 몇 초면 만들어집니다.
-
-```bash
-uv sync
-uv run python edit_font.py                         # outputs/MyLabelClean.ttf
-uv run playwright install chromium                 # 처음 한 번만. WSL에서는 --with-deps를 붙인다
-uv run python make_image.py label                  # templates/phrase.txt의 글귀
-uv run python make_image.py calendar --month 2027-02
-```
-
-모델로 만든 폰트를 쓰려면 `make_image.py`에 `--font outputs/MyLabel.ttf`를 붙입니다.
-
-## 노트북
-
-| 노트북 | 하는 일 | GPU |
+| 폴더 · 파일 | 무엇인가 | 언제 보나 |
 |---|---|---|
-| `mxfont_infer.ipynb` | 추가 학습 없이 돌려 보기 | 없어도 됨 |
-| `label_font_train.ipynb` | 라벨 글씨체 학습, 네 가지 상태 비교 | **필요** (CPU는 동작 확인만) |
+| **[web/](web/)** | 글을 치면 이 폰트로 보여 주는 웹 화면 | **바로 써 볼 때** |
+| **[font/](font/)** | 완성된 폰트 파일과 만드는 코드 | 폰트를 설치하거나 고칠 때 |
+| **[model/](model/)** | AI 모델(MX-Font)로 만들어 본 실험과 [학습 결과](model/RESULTS.md) | 모델 실험을 볼 때 |
+| [DEVLOG.md](DEVLOG.md) | 폰트를 만든 과정, 부딪힌 문제 | 어떻게 만들었는지 궁금할 때 |
+| [DESIGN.md](DESIGN.md) | 모델 실험 설계와 기술 결정 기록 | 왜 그렇게 했는지 볼 때 |
+| [note.md](note.md) | 짧은 기록과 평가 | |
 
-## 라벨 글씨체 학습 (GPU)
+```
+font/build_font.py ──▶ font/MyLabelClean.ttf           컴퓨터에 설치
+                  └──▶ web/fonts/MyLabelClean.woff2 ──▶ web/index.html ──▶ PNG · PDF
 
-**Windows에서는 WSL 터미널에서 실행합니다.** PowerShell에서 `uv sync`를 하면 CPU용 PyTorch가 깔려 GPU를 못 씁니다.
-
-```bash
-git fetch origin && git switch feat/fewshot-font     # master에 합친 뒤에는 생략
-cd 20270102-fewshot-font
-uv sync
-uv run python -c "import torch; print(torch.cuda.is_available())"     # True가 나와야 GPU 사용
-mkdir -p outputs       # 여기에 라벨 사진을 label.png로 넣기 (원본 크기 1179x2556 그대로)
-uv run jupyter lab label_font_train.ipynb
+model/  완성된 폰트와 상관없는 별도 실험. 지우거나 안 돌려도 위는 그대로 동작한다
 ```
 
-**Run → Run All Cells**를 누릅니다. 1번 칸 출력이 `장치: cuda`인지 확인하세요. 학습한 모델은 `outputs/model_C.pth`에 저장됩니다.
+## 웹 화면 쓰기
 
-macOS는 같은 명령이지만 CPU로 돌아갑니다.
+설치할 것이 없습니다. `web/index.html`을 더블클릭해 브라우저로 엽니다.
 
-## 폰트 만들기
+- **글귀**: 제목과 글을 치면 오른쪽에 바로 보입니다. **이미지 저장**으로 PNG를 받습니다.
+- **달력**: 한 변 4~8cm 정사각형입니다. **인쇄용 PDF 저장**은 A4에 여러 장을 실제 크기로 늘어놓고 자르는 선을 넣습니다. 6cm면 12달이 A4 한 장에 들어갑니다.
 
-학습이 끝나 `outputs/model_C.pth`가 생긴 뒤 실행합니다.
+인쇄할 때 배율을 **100%(실제 크기)**로 두세요. "용지에 맞춤"이면 크기가 달라집니다. 달력에 공휴일은 없습니다.
 
-```bash
-uv run python make_font.py --chars "오히려 좋아"   # 먼저 몇 글자만 확인
-uv run python make_font.py                        # 자주 쓰는 한글 2,350자
-```
+## 폰트 쓰기
 
-`outputs/MyLabel.ttf`가 나옵니다. 설치하면 피그마나 워드에서도 쓸 수 있습니다. 만들지 않은 한글은 원티드 산스 모양으로 남습니다.
+`font/MyLabelClean.ttf`를 설치하면 피그마나 워드에서 **My Label Clean**으로 나옵니다.
 
-## 글귀 라벨 · 캘린더 만들기
-
-```bash
-uv run playwright install --with-deps chromium     # 처음 한 번만
-uv run python make_image.py label --text templates/phrase.txt
-uv run python make_image.py calendar --month 2027-02 --phrase "천천히 해도 괜찮아"
-```
-
-`outputs/`에 PNG와 인쇄용 PDF가 생깁니다. 캘린더는 A4 가로이고 공휴일 표시는 없습니다. 번짐 세기는 `--wobble`(흔들림), `--blur`(흐림)로 바꿉니다.
-
-새 모양은 `templates/`에 HTML을 추가해 늘립니다.
-
-## 추론만 해 보기
-
-Windows PowerShell · macOS 같은 명령입니다.
+폰트를 고쳐 다시 만들 때 (Windows PowerShell · macOS 같은 명령, [uv](https://docs.astral.sh/uv/) 필요):
 
 ```bash
 cd 20270102-fewshot-font
 uv sync
-uv run jupyter lab mxfont_infer.ipynb
+uv run python font/build_font.py
 ```
 
-5번 칸의 `REF_CHARS`(예시 글자), `TARGETS`(만들 글자), `STYLES`(글씨체)를 바꿔 볼 수 있습니다.
+## 모델 실험 돌리기
 
-Colab: [열기](https://colab.research.google.com/github/mnmms/ai-playground/blob/master/20270102-fewshot-font/mxfont_infer.ipynb) → 런타임 → 모두 실행 (`master`에 합친 뒤부터 열림, 직접 확인하지는 않음)
+[model/README.md](model/README.md)를 보세요. 학습에는 NVIDIA GPU가 필요합니다.
 
 ## 문제가 생기면
 
-- **`Cannot use weights_only=True ...`**: 가중치가 옛 형식이라 나는 에러. 노트북에서는 해시를 확인한 뒤 여는 방식으로 해결해 둠
-- **`'FreeTypeFont' object has no attribute 'getsize'`**: 원본 MX-Font 코드를 최신 Pillow로 돌리면 남. 노트북은 `getbbox()`로 바꿔 둠
-- **내려받기가 중간에 끊김**: `outputs/mxfont`와 `outputs/fonts`만 지우고 다시 실행 (`outputs/` 전체를 지우면 라벨 사진과 학습한 모델도 사라짐)
-- **`CUDA out of memory`**: `label_font_train.ipynb` 1번 칸의 `batch=8`을 `4`로 줄이기 (8은 약 5GB로 계산한 값, GPU에서 직접 재지는 않음)
-- **`줄 위치를 1179x2556 사진에 맞춰 뒀는데 ...`**: 메신저로 옮기면서 사진 크기가 줄어든 것. 원본 파일을 넣기
+- **웹에 "폰트를 불러오지 못했어요"**: `index.html`만 따로 옮기면 납니다. `web` 폴더째로 옮기기
+- **인쇄한 달력이 6cm가 아님**: 인쇄 창의 배율을 100%로 바꾸기
 
 ## 라이선스
 
-MX-Font 코드와 가중치: MIT (NAVER Corp.). 폰트: Google Fonts와 원티드 산스, 모두 OFL. potracer는 GPL. 라벨 사진은 남의 상품 사진이라 올리지 않습니다. 모델과 폰트는 실행할 때 내려받고 이 레포에는 넣지 않습니다.
+폰트는 [원티드 산스](https://github.com/wanteddev/wanted-sans)를 고친 것이라 같은 SIL Open Font License를 따릅니다([font/OFL.txt](font/OFL.txt)). 폰트 파일만 따로 팔 수 없습니다. 라벨 사진은 남의 상품 사진이라 올리지 않습니다.
