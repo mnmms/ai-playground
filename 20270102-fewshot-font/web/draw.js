@@ -182,3 +182,16 @@ function draw(canvas, layout, width, { ink, fabric }) {
   drawInk(ctx, layout.items.filter(i => i.red), scale, RED, ink);
   return canvas;
 }
+
+// 바깥 색 위에 라벨을 올린 그림. 저장할 때 '바깥 색도 넣기'를 켜면 쓴다.
+function onBackground(label, color) {
+  const pad = Math.round(label.width * 0.14);
+  const out = makeCanvas(label.width + pad * 2, label.height + pad * 2), ctx = out.getContext("2d");
+  ctx.fillStyle = color;
+  ctx.fillRect(0, 0, out.width, out.height);
+  ctx.shadowColor = "rgba(0, 0, 0, .28)";                    // [Canvas] 화면 미리보기와 비슷한 그림자
+  ctx.shadowBlur = label.width * 0.035;
+  ctx.shadowOffsetY = label.width * 0.016;
+  ctx.drawImage(label, pad, pad);
+  return out;
+}

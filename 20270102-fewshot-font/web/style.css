@@ -33,6 +33,10 @@ button:disabled { opacity: .5; cursor: default; }
 .tabs button:first-child { border-radius: 6px 0 0 6px; }
 .tabs button:last-child { border-radius: 0 6px 6px 0; border-left: 0; }
 .tabs [aria-pressed=true], .save button:first-child { background: var(--ink); color: var(--bg); }
+.colors, #swatches { display: flex; flex-wrap: wrap; gap: 8px; }
+.colors button, .colors input { width: 44px; height: 44px; min-height: 44px; padding: 0; border: 1px solid var(--line); border-radius: 50%; cursor: pointer; }
+.colors button[aria-pressed=true] { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--ink); }
+.colors input { border-radius: 6px; background: transparent; padding: 4px; }
 .save { display: flex; gap: 10px; margin-top: 18px; }
 .save button { flex: 1; }
 #status { min-height: 24px; margin: 10px 0 0; color: var(--soft); }

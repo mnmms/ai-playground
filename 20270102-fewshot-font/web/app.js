@@ -2,7 +2,8 @@
 {
   const $ = id => document.getElementById(id);
   const DPI = 600;                                           // 작은 달력이라 인쇄 해상도를 높게 잡는다
-  const FIELDS = ["title", "body", "numbered", "size", "year", "month", "memo", "mm", "red", "sheet", "ink", "fabric"];
+  const FIELDS = ["title", "body", "numbered", "size", "year", "month", "memo", "mm", "red", "sheet", "ink", "fabric", "bg", "withbg"];
+  const COLORS = { 주황: "#e9552f", 분홍: "#f2c4d6", 노랑: "#f6cf57", 연두: "#b9d3bd", 하늘: "#a9cbe8", 남색: "#27375f", 흰색: "#ffffff" };
   const PDF_TITLE = { year: "12달", copies: "여러장", one: "한장" };
   let mode = "label", timer = 0;
 
@@ -11,6 +12,9 @@
   const today = new Date();
   $("year").value = today.getFullYear();
   $("month").value = today.getMonth() + 1;
+
+  $("swatches").innerHTML = Object.entries(COLORS)
+    .map(([name, c]) => `<button type="button" data-color="${c}" style="background:${c}" aria-label="${name}"></button>`).join("");
 
   // 쓰던 내용을 이 브라우저에 기억해 둔다 [Web API localStorage]. 막혀 있으면 그냥 넘어간다.
   try {
@@ -43,7 +47,16 @@
       : layoutLabel({ title: $("title").value, body: $("body").value, numbered: $("numbered").checked, size: $("size").value / 100 });
   }
 
+  function paintOutside() {
+    const color = $("bg").value;
+    const [r, g, b] = [1, 3, 5].map(i => parseInt(color.slice(i, i + 2), 16));
+    $("stage").style.background = color;
+    $("stage").style.color = r * 0.3 + g * 0.59 + b * 0.11 > 150 ? "#1b191c" : "#ffffff";    // 밝은 색이면 글씨는 검정
+    for (const s of $("swatches").children) s.setAttribute("aria-pressed", s.dataset.color === color);
+  }
+
   function update() {
+    paintOutside();
     const now = layout();
     const width = Math.min(1200, Math.max(500, $("stage").clientWidth * Math.min(2, devicePixelRatio || 1)));
     draw($("preview"), now, width, look());
@@ -98,7 +111,8 @@
   const calendarName = () => `달력_${currentYear()}-${String($("month").value).padStart(2, "0")}`;
 
   $("save-png").addEventListener("click", () => busy(async () => {
-    const canvas = draw(makeCanvas(1, 1), layout(), mode === "calendar" ? printWidth() : 1800, look());
+    let canvas = draw(makeCanvas(1, 1), layout(), mode === "calendar" ? printWidth() : 1800, look());
+    if ($("withbg").checked) canvas = onBackground(canvas, $("bg").value);
     await save((mode === "calendar" ? calendarName() : "글귀") + ".png", await toBlob(canvas, "image/png"));
     return "저장했어요.";
   }));
@@ -121,6 +135,11 @@
   // ---------- 시작 ----------
   $("form").addEventListener("submit", e => e.preventDefault());
   $("form").addEventListener("input", () => { remember(); later(); });
+  $("swatches").addEventListener("click", e => {
+    if (!e.target.dataset.color) return;
+    $("bg").value = e.target.dataset.color;
+    remember(); paintOutside();
+  });
   $("tab-label").addEventListener("click", () => { show("label"); remember(); });
   $("tab-calendar").addEventListener("click", () => { show("calendar"); remember(); });
   addEventListener("resize", later);
