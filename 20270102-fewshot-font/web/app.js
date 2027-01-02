@@ -318,10 +318,37 @@
   const printWidth = () => Math.round($("mm").value / 25.4 * DPI);
   const calendarName = () => `달력_${currentYear()}-${String($("month").value).padStart(2, "0")}`;
 
+  // 저장하는 이미지 이름에 붙일 설정: 처음 값에서 바꾼 것만 적는다. 배경은 넣었으면 늘 적는다.
+  const NAMES = {
+    label: { titlebold: "제목굵게", titlescale: "제목크기", titlespace: "제목자간", titleink: "제목번짐", bodybold: "글귀굵게", size: "글귀크기", bodyspace: "글귀자간", ink: "글귀번짐" },
+    calendar: { mm: "한변", calendarbold: "굵게", memospace: "글귀자간", ink: "번짐" },
+  };
+  const MARKS = { plain: "숫자", dot: "점", dash: "줄표", none: "기호없음" };
+  const colorName = id => (Object.keys(PALETTE).find(n => PALETTE[n] === $(id).value) || $(id).value.slice(1)).replaceAll(" ", "");    // 팔레트에 없는 색은 색 번호로
+  function settingsName() {
+    const calendar = mode === "calendar", out = [];
+    const changed = id => $(id).type === "checkbox" ? $(id).checked !== $(id).defaultChecked
+      : $(id).value !== ($(id).querySelector?.("option[selected]")?.value ?? $(id).defaultValue);    // [DOM] HTML에 적힌 처음 값과 비교
+    if ($("withbg").checked) out.push("배경" + colorName("bg"));
+    if (changed("clothcolor")) out.push("천" + colorName("clothcolor"));
+    if (changed("lettercolor")) out.push("글자" + colorName("lettercolor"));
+    if (calendar && changed("holiday") && ($("holidays").checked || $("red").checked)) out.push("휴일" + colorName("holiday"));
+    for (const [id, name] of Object.entries(NAMES[mode])) if (changed(id)) {
+      out.push($(id).type === "checkbox" ? name : name + (id === "mm" ? $(id).value / 10 + "cm" : $(id).value));
+    }
+    if (calendar && !$("holidays").checked) out.push("공휴일색없음");
+    if (calendar && $("red").checked) out.push("일요일색");
+    if (!calendar && MARKS[$("mark").value]) out.push(MARKS[$("mark").value]);
+    if (!calendar && (+$("titlex").value || +$("titley").value)) out.push("제목옮김");
+    if (!calendar && (+$("bodyx").value || +$("bodyy").value)) out.push("글귀옮김");
+    if (!$("fabric").checked) out.push("질감없음");
+    return out.map(s => "_" + s).join("");
+  }
+
   $("save-png").addEventListener("click", () => busy(async () => {
     let canvas = draw(makeCanvas(1, 1), layout(), saveWidth(), look());
     if ($("withbg").checked) canvas = onBackground(canvas, $("bg").value);
-    await save((mode === "calendar" ? calendarName() : "글귀") + ".png", await toBlob(canvas, "image/png"));
+    await save((mode === "calendar" ? calendarName() : "글귀") + settingsName() + ".png", await toBlob(canvas, "image/png"));
     return "저장했어요.";
   }));
 
