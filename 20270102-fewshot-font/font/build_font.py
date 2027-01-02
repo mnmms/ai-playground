@@ -1,0 +1,153 @@
+"""내 폰트 만들기: 원티드 산스의 획을 라벨처럼 직접 고친다. AI 모델도 GPU도 쓰지 않는다.
+
+    uv run python font/build_font.py
+
+만들어지는 파일
+    font/MyLabelClean.ttf            컴퓨터에 설치해서 쓰는 폰트
+    web/fonts/MyLabelClean.woff2     웹 화면이 쓰는 같은 폰트 (압축본)
+
+하는 일은 두 가지다.
+    1. '되, 최, 쉬, 귀'처럼 가로 모음 옆에 세로 모음이 붙는 글자의 가로선을 편다 (flatten)
+       원티드 산스는 이 선의 오른쪽 끝이 올라가는데 라벨은 일자다.
+    2. ①~⑳을 라벨 비율로 새로 그린다 (add_circled)
+"""
+import time
+import urllib.request
+from pathlib import Path
+
+from fontTools.pens.boundsPen import BoundsPen
+from fontTools.pens.cu2quPen import Cu2QuPen                # TTF는 2차 곡선만 써서 3차 곡선을 바꿔 준다
+from fontTools.pens.transformPen import TransformPen
+from fontTools.pens.ttGlyphPen import TTGlyphPen
+from fontTools.ttLib import TTFont
+
+ROOT = Path(__file__).resolve().parent.parent
+FONT_DIR = ROOT / "outputs" / "fonts"                       # 내려받은 원본. git에는 올라가지 않는다
+# 커밋을 고정해야 원본이 바뀌어도 같은 폰트가 나온다
+WANTED = ("https://raw.githubusercontent.com/wanteddev/wanted-sans/02c9b822349c188ada95f9e2d90c2ed18f853235"
+          "/packages/wanted-sans/fonts/ttf/")
+
+
+def wanted(weight):
+    """원티드 산스를 내려받아 연다. 이미 있으면 그대로 쓴다."""
+    FONT_DIR.mkdir(parents=True, exist_ok=True)
+    path = FONT_DIR / f"WantedSans-{weight}.ttf"
+    if not path.exists():
+        part = path.with_suffix(".part")                    # 중간에 끊긴 파일을 완성본으로 착각하지 않게
+        urllib.request.urlretrieve(WANTED + path.name, part)
+        part.replace(path)
+    return TTFont(path)                                     # [fontTools]
+
+
+# 가로 모음 + 세로 모음으로 된 겹모음 번호 (유니코드 순서): ㅘ ㅙ ㅚ ㅝ ㅞ ㅟ ㅢ
+SLANTED = {9, 10, 11, 14, 15, 16, 19}
+
+
+def flatten(glyph, glyf):
+    """기울어진 가로선을 찾아 편다. 고쳤으면 True."""
+    points, ends, _ = glyph.getCoordinates(glyf)
+    start = 0
+    for end in ends:
+        idx = list(range(start, end + 1))
+        start = end + 1
+        left = min(points[i][0] for i in idx)
+        for a, b in zip(idx, idx[1:] + idx[:1]):
+            (xa, ya), (xb, yb) = points[a], points[b]
+            # 가로선의 왼쪽 끝 면: 윤곽선의 맨 왼쪽에 있고, 살짝 비스듬하며(20~32), 높이가 획 두께(110~215, 복잡한 글자는 얇다)
+            if not (min(xa, xb) <= left + 2 and 10 <= abs(xa - xb) <= 34 and 110 <= abs(ya - yb) <= 215):
+                continue
+            low, high = sorted((ya, yb))
+            for i in idx:
+                x, y = points[i]
+                if low - 8 <= y <= low + 90:                # 아랫변의 점 → 왼쪽 끝 높이로
+                    points[i] = (x, low)
+                elif high - 25 <= y <= high + 90:           # 윗변의 점 → 왼쪽 끝 높이로
+                    points[i] = (x, high)
+            glyph.coordinates = points
+            glyph.recalcBounds(glyf)
+            return True
+    return False
+
+
+def put(font, name, glyph, advance):
+    """폰트에 글자 모양을 넣는다."""
+    font["glyf"][name] = glyph
+    glyph.recalcBounds(font["glyf"])
+    font["hmtx"][name] = (round(advance), getattr(glyph, "xMin", 0))
+
+
+def ellipse(pen, cx, cy, r, clockwise):
+    k, s = 0.5523 * r, (-1 if clockwise else 1)             # 베지에 곡선 4개로 원을 그리는 상수
+    pen.moveTo((cx + r, cy))
+    pen.curveTo((cx + r, cy + s * k), (cx + k, cy + s * r), (cx, cy + s * r))
+    pen.curveTo((cx - k, cy + s * r), (cx - r, cy + s * k), (cx - r, cy))
+    pen.curveTo((cx - r, cy - s * k), (cx - k, cy - s * r), (cx, cy - s * r))
+    pen.curveTo((cx + k, cy - s * r), (cx + r, cy - s * k), (cx + r, cy))
+    pen.closePath()
+
+
+def add_circled(font, bold):
+    """①~⑳. 라벨 사진에서 잰 비율(한글 높이 28px 기준): 원 지름 0.88, 테두리 0.13, 숫자 높이 0.42.
+    번짐 효과가 획을 더 굵게 만들어서 테두리는 0.10으로 줄여 그린다."""
+    gs, cmap = font.getGlyphSet(), font.getBestCmap()
+    bp = BoundsPen(gs); gs[cmap[ord("얼")]].draw(bp)        # 모델이 바꾸기 전에 부르므로 원티드 산스의 '얼'
+    height, cy = bp.bounds[3] - bp.bounds[1], (bp.bounds[3] + bp.bounds[1]) / 2
+    r, ring, side = height * 0.44, height * 0.10, height * 0.05
+    bgs, bcmap = bold.getGlyphSet(), bold.getBestCmap()
+    bp = BoundsPen(bgs); bgs[bcmap[ord("1")]].draw(bp)
+    scale = height * 0.42 / bp.bounds[3]
+    for n in range(1, 21):
+        pen = TTGlyphPen(None); q = Cu2QuPen(pen, 1.0)
+        cx = side + r
+        ellipse(q, cx, cy, r, True); ellipse(q, cx, cy, r - ring, False)    # 안쪽은 반대 방향이라 구멍이 된다
+        names = [bcmap[ord(d)] for d in str(n)]
+        sx = scale * (1 if n < 10 else 0.8)                # 두 자리는 살짝 좁혀서 원 안에 넣는다
+        x = cx - sum(bold["hmtx"][m][0] for m in names) * sx / 2
+        for m in names:
+            bgs[m].draw(TransformPen(pen, (sx, 0, 0, scale, x, cy - height * 0.21)))
+            x += bold["hmtx"][m][0] * sx
+        code = 0x2460 + n - 1
+        name = cmap.get(code, f"uni{code:04X}")
+        put(font, name, pen.glyph(), 2 * (side + r))
+        for table in font["cmap"].tables:
+            if table.isUnicode():
+                table.cmap[code] = name
+
+
+def rename(font, family, folder):
+    """폰트 이름을 바꿔 저장한다. 그대로 두면 원티드 산스와 겹친다. 저작권·라이선스 문구(0, 13, 14번)는 남긴다."""
+    ps = family.replace(" ", "")
+    for rec in list(font["name"].names):
+        new = {1: family, 2: "Regular", 3: f"{ps}-Regular", 4: family, 6: f"{ps}-Regular"}.get(rec.nameID)
+        if new:
+            rec.string = new
+        elif rec.nameID in (16, 17, 7):
+            font["name"].names.remove(rec)
+    if "DSIG" in font:
+        del font["DSIG"]                                    # 내용이 바뀌어 원래 전자서명은 맞지 않는다
+    out = folder / f"{ps}.ttf"
+    font.save(out)
+    return out
+
+
+def main():
+    began = time.time()
+    font = wanted("SemiBold")
+    glyf, cmap, done, missed = font["glyf"], font.getBestCmap(), 0, []
+    for code in range(0xAC00, 0xD7A4):                      # 한글 전체: 가 ~ 힣
+        if (code - 0xAC00) // 28 % 21 in SLANTED:           # 글자 번호에서 모음 번호를 뽑는 계산
+            if flatten(glyf[cmap[code]], glyf):
+                done += 1
+            else:
+                missed.append(chr(code))
+    add_circled(font, wanted("ExtraBold"))                  # 작은 숫자는 얇아 보여서 더 굵은 것을 쓴다
+    out = rename(font, "My Label Clean", ROOT / "font")
+    font.flavor = "woff2"                                   # 웹용 압축 형식
+    font.save(ROOT / "web" / "fonts" / "MyLabelClean.woff2")
+    print(f"획을 편 글자 {done}자, {time.time() - began:.0f}초\n저장: {out}")
+    if missed:
+        print(f"못 고친 글자 {len(missed)}자:", "".join(missed))
+
+
+if __name__ == "__main__":
+    main()

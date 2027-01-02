@@ -11,8 +11,8 @@ import torch
 import yaml
 from PIL import Image, ImageDraw, ImageFont
 
-HERE = Path(__file__).resolve().parent
-WORK = HERE / "outputs"                     # 받은 것과 결과물. git에 올라가지 않는다
+ROOT = Path(__file__).resolve().parent.parent   # 프로젝트 폴더
+WORK = ROOT / "outputs"                     # 받은 것과 결과물. git에 올라가지 않는다
 FONT_DIR = WORK / "fonts"
 MX = WORK / "mxfont"
 MX_COMMIT = "93f3c88517f7c904f16da6333adb2588dcdf3cce"
