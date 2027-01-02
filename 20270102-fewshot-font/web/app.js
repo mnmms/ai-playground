@@ -114,16 +114,33 @@
     for (const b of $("palette").children) b.setAttribute("aria-pressed", b.dataset.color === $(target).value);
   }
 
+  const saveWidth = () => mode === "calendar" ? printWidth() : 1800;    // 저장하는 라벨의 가로 픽셀
+
+  // '이미지 저장'을 누르면 담기는 만큼을 점선으로 두르고 크기를 적는다. 저장하는 이미지에는 들어가지 않는다
+  function showSaveArea(now, margin) {
+    const width = saveWidth(), pad = Math.round(width * margin) * 2;
+    $("savesize").textContent = `저장되는 영역 ${width + pad}×${Math.round(now.height * width / W) + pad}px`;
+    const c = $("preview"), out = c.clientWidth * margin;
+    Object.assign($("savearea").style, { left: c.offsetLeft - out + "px", top: c.offsetTop - out + "px",
+      width: c.clientWidth + out * 2 + "px", height: c.clientHeight + out * 2 + "px" });
+  }
+
   function update() {
     paintColors();
     const now = layout();
     // 보이는 크기를 먼저 재서 그 픽셀 수 그대로 그린다. 크기가 다르면 브라우저가 늘이고 줄이면서 천에 줄무늬가 생긴다
+    const margin = $("withbg").checked ? MARGIN : 0;
+    $("stage").style.setProperty("--room", 1 + margin * 2);  // 바깥 여백까지 화면에 들어오게 카드를 줄인다
+    $("preview").style.margin = 0;
     Object.assign($("preview"), { width: 1600, height: 1600 * now.height / W });
-    const width = Math.min(1600, $("preview").getBoundingClientRect().width * Math.max(1, devicePixelRatio || 1));
+    const shown = $("preview").getBoundingClientRect().width;
+    $("preview").style.margin = shown * margin + "px";
+    const width = Math.min(1600, shown * Math.max(1, devicePixelRatio || 1));
     draw($("preview"), now, width, look());
     $("caption").textContent = mode === "calendar" ? `실제 크기 ${$("mm").value / 10}×${$("mm").value / 10}cm`
       : now.title || now.body ? "제목과 글귀를 끌어 옮기고, 모서리를 끌어 크기를 바꿔요" : "";
     for (const bar of document.querySelectorAll("input[type=range]")) bar.labels[0].dataset.value = bar.value;    // 막대 제목 오른쪽에 보일 수치
+    showSaveArea(now, margin);
     placeBoxes(now);                                         // 안내 문구가 들어가면 카드가 밀리므로 그 뒤에 맞춘다
     $("preview").setAttribute("aria-label", mode === "calendar"
       ? `${currentYear()}년 ${$("month").value}월 달력 미리보기` : `미리보기: ${$("title").value} ${$("body").value}`);
@@ -302,7 +319,7 @@
   const calendarName = () => `달력_${currentYear()}-${String($("month").value).padStart(2, "0")}`;
 
   $("save-png").addEventListener("click", () => busy(async () => {
-    let canvas = draw(makeCanvas(1, 1), layout(), mode === "calendar" ? printWidth() : 1800, look());
+    let canvas = draw(makeCanvas(1, 1), layout(), saveWidth(), look());
     if ($("withbg").checked) canvas = onBackground(canvas, $("bg").value);
     await save((mode === "calendar" ? calendarName() : "글귀") + ".png", await toBlob(canvas, "image/png"));
     return "저장했어요.";

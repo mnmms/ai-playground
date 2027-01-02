@@ -101,8 +101,10 @@
 
   <!-- 오른쪽: 미리보기 -->
   <div id="stage">
+    <p id="savesize"></p>
     <canvas id="preview" role="img" aria-label="입력한 글의 미리보기"></canvas>
-    <!-- 아래 셋은 화면에만 보이고 저장하는 이미지에는 들어가지 않는다 -->
+    <!-- 아래 점선, 안내선, 상자는 화면에만 보이고 저장하는 이미지에는 들어가지 않는다 -->
+    <div id="savearea"></div>
     <div id="guide-x" class="guide" hidden></div>
     <div id="guide-y" class="guide" hidden></div>
     <div id="guide-top" class="guide" hidden></div>

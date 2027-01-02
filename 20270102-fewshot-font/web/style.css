@@ -48,7 +48,11 @@ button:disabled { opacity: .5; cursor: default; }
 
 #stage { position: sticky; top: 0; height: 100vh; height: 100dvh; display: flex; flex-direction: column; align-items: center;
   justify-content: center; gap: 16px; padding: 28px; background: var(--stage); color: var(--on-stage); }
-#preview { display: block; max-width: 100%; max-height: calc(100% - 44px); box-shadow: 0 2px 3px #0003, 0 14px 28px #0004; }
+#preview { display: block; max-width: calc(100% / var(--room, 1)); max-height: calc((100% - 78px) / var(--room, 1)); box-shadow: 0 2px 3px #0003, 0 14px 28px #0004; }
+#savesize { margin: 0; text-align: center; font-size: 14px; }
+/* 저장되는 영역. 검은 선 위에 흰 점선을 겹쳐 어떤 색 위에서도 보이게 한다 */
+#savearea { position: absolute; outline: 2px solid #1b191c; pointer-events: none; }
+#savearea::after { content: ""; position: absolute; inset: -2px; border: 2px dashed #fff; }
 #caption { margin: 0; text-align: center; font-size: 14px; opacity: .35; }    /* 저장되지 않는 안내라 흐리게 */
 
 label[data-value] { display: flex; justify-content: space-between; }
@@ -73,6 +77,6 @@ label[data-value]::after { content: attr(data-value); font-variant-numeric: tabu
 @media (max-width: 640px) {
   main { display: flex; flex-direction: column-reverse; justify-content: flex-end; }
   #stage { z-index: 1; height: 44vh; height: 44dvh; padding: 14px 16px; gap: 8px; }
-  #preview { max-height: calc(100% - 32px); }
+  #preview { max-height: calc((100% - 60px) / var(--room, 1)); }
   form { padding: 20px 16px 32px; }
 }
