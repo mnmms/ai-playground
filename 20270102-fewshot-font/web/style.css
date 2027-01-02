@@ -51,6 +51,20 @@ button:disabled { opacity: .5; cursor: default; }
 #preview { display: block; max-width: 100%; max-height: calc(100% - 44px); box-shadow: 0 2px 3px #0003, 0 14px 28px #0004; }
 #caption { margin: 0; text-align: center; }
 
+/* 제목을 끌어 옮기는 상자. 올리거나 고르면 테두리와 모서리 손잡이가 보인다 */
+#titlebox { position: absolute; cursor: move; touch-action: none; outline: none; border: 1.5px solid transparent; }
+#titlebox:is(:hover, :focus, .moving) { border-color: #0a84ff; }
+#titlebox i { position: absolute; width: 12px; height: 12px; background: #fff; border: 1.5px solid #0a84ff; opacity: 0; }
+#titlebox i::after { content: ""; position: absolute; inset: -12px; }    /* 손가락으로도 잡히게 누르는 범위를 넓힌다 */
+#titlebox:is(:hover, :focus, .moving) i { opacity: 1; }
+#titlebox i:nth-child(1) { left: -7px; top: -7px; cursor: nwse-resize; }
+#titlebox i:nth-child(2) { right: -7px; top: -7px; cursor: nesw-resize; }
+#titlebox i:nth-child(3) { right: -7px; bottom: -7px; cursor: nwse-resize; }
+#titlebox i:nth-child(4) { left: -7px; bottom: -7px; cursor: nesw-resize; }
+.guide { position: absolute; background: #ff2d9b; pointer-events: none; }
+#guide-x { width: 1.5px; }
+#guide-y { height: 1.5px; }
+
 /* 좁은 화면(휴대폰): 타이핑하면서 볼 수 있게 미리보기를 위에 붙여 둔다 */
 @media (max-width: 640px) {
   main { display: flex; flex-direction: column-reverse; justify-content: flex-end; }

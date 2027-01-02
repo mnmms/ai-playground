@@ -2,7 +2,7 @@
 {
   const $ = id => document.getElementById(id);
   const DPI = 600;                                           // 작은 달력이라 인쇄 해상도를 높게 잡는다
-  const FIELDS = ["title", "titlebold", "body", "bodybold", "mark", "size", "year", "month", "memo", "mm", "calendarbold", "holidays", "red", "sheet", "ink", "fabric", "clothcolor", "lettercolor", "holiday", "bg", "withbg"];
+  const FIELDS = ["title", "titlebold", "titlescale", "titlex", "titley", "body", "bodybold", "mark", "size", "year", "month", "memo", "mm", "calendarbold", "holidays", "red", "sheet", "ink", "fabric", "clothcolor", "lettercolor", "holiday", "bg", "withbg"];
   const PALETTE = {                                          // 한 줄에 8칸. 아래 네 줄은 같은 색을 연한 것부터 진한 것까지
     흰색: "#ffffff", 아이보리: "#fbf5e3", 크림: "#f5f4f0", 베이지: "#e6d9c3", "연한 회색": "#d5d3d0", 회색: "#8f8c89", 먹색: "#3a373b", 블랙: "#000000",
     "아주 연한 빨강": "#f8dcd8", "아주 연한 주황": "#fbe3d3", "아주 연한 노랑": "#fbf0c4", "아주 연한 초록": "#d9e7d8", "아주 연한 하늘": "#d9e9f5", "아주 연한 남색": "#d8ddec", "아주 연한 보라": "#e6dcef", "아주 연한 분홍": "#f9e1ea",
@@ -51,7 +51,8 @@
   function layout() {
     return mode === "calendar" ? calendarAt(0)
       : layoutLabel({ title: $("title").value, body: $("body").value, mark: $("mark").value, size: $("size").value / 100,
-        titleHeavy: $("titlebold").checked, bodyHeavy: $("bodybold").checked });
+        titleHeavy: $("titlebold").checked, bodyHeavy: $("bodybold").checked,
+        titleX: +$("titlex").value, titleY: +$("titley").value, titleScale: $("titlescale").value / 100 });
   }
 
   function paintColors() {
@@ -73,8 +74,9 @@
     const now = layout();
     const width = Math.min(1200, Math.max(500, $("stage").clientWidth * Math.min(2, devicePixelRatio || 1)));
     draw($("preview"), now, width, look());
-    $("caption").textContent = mode === "calendar" ? `실제 크기 ${$("mm").value / 10}×${$("mm").value / 10}cm` : "";
-    $("caption").hidden = mode !== "calendar";
+    placeBox(now);
+    $("caption").textContent = mode === "calendar" ? `실제 크기 ${$("mm").value / 10}×${$("mm").value / 10}cm`
+      : now.title ? "제목을 끌어 옮기고, 모서리를 끌어 크기를 바꿔요" : "";
     $("preview").setAttribute("aria-label", mode === "calendar"
       ? `${currentYear()}년 ${$("month").value}월 달력 미리보기` : `미리보기: ${$("title").value} ${$("body").value}`);
   }
@@ -91,6 +93,98 @@
     $("status").textContent = "";
     later();
   }
+
+  // ---------- 제목 끌어 옮기기 [Pointer Events] ----------
+  // 마우스, 손가락, 펜을 같은 방법으로 다룬다. 옮긴 거리는 라벨 단위(가로 900)로 저장해서 저장 크기가 달라도 자리가 같다.
+  const box = $("titlebox");
+  let drag = null, frame = 0;
+
+  // 화면의 캔버스 위에서 라벨 단위 1이 몇 픽셀이고, 캔버스가 어디서 시작하는지
+  function onScreen() {
+    const c = $("preview");
+    return { k: c.clientWidth / W, left: c.offsetLeft, top: c.offsetTop };
+  }
+
+  function placeBox(now) {
+    box.hidden = !now.title;
+    if (!now.title) return;
+    const { k, left, top } = onScreen(), t = now.title, pad = 6;
+    Object.assign(box.style, { left: left + (t.cx - t.w / 2) * k - pad + "px", top: top + (t.cy - t.h / 2) * k - pad + "px",
+      width: t.w * k + pad * 2 + "px", height: t.h * k + pad * 2 + "px" });
+  }
+
+  function guides(x, y) {                                    // 가운데에 맞았을 때만 보이는 안내선
+    const c = $("preview");
+    $("guide-x").hidden = !x;
+    $("guide-y").hidden = !y;
+    Object.assign($("guide-x").style, { left: c.offsetLeft + c.clientWidth / 2 - 0.75 + "px", top: c.offsetTop + "px", height: c.clientHeight + "px" });
+    Object.assign($("guide-y").style, { top: c.offsetTop + c.clientHeight / 2 - 0.75 + "px", left: c.offsetLeft + "px", width: c.clientWidth + "px" });
+  }
+
+  // 그리기가 마우스보다 느릴 수 있어 화면을 새로 그릴 때마다 한 번만 그린다 [Web API requestAnimationFrame]
+  const redraw = () => { frame ||= requestAnimationFrame(() => { frame = 0; update(); }); };
+
+  box.addEventListener("pointerdown", e => {
+    if (e.button) return;
+    const now = layout(), rect = box.getBoundingClientRect();
+    const middle = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+    drag = { x: e.clientX, y: e.clientY, now, middle, resize: e.target !== box, scale: +$("titlescale").value,
+      far: Math.hypot(e.clientX - middle.x, e.clientY - middle.y) };
+    box.setPointerCapture(e.pointerId);                      // 상자 밖으로 나가도 계속 따라오게 한다
+    box.classList.add("moving");
+  });
+
+  function follow(e) {
+    if (!drag) return;
+    const { now } = drag, { k } = onScreen(), near = 7 / k;  // 7픽셀 안으로 오면 가운데에 붙는다
+    if (drag.resize) {
+      const far = Math.hypot(e.clientX - drag.middle.x, e.clientY - drag.middle.y);
+      $("titlescale").value = drag.scale * far / drag.far;   // 범위(50~200)는 입력 칸이 지켜 준다
+    } else {
+      let cx = now.title.cx + (e.clientX - drag.x) / k, cy = now.title.cy + (e.clientY - drag.y) / k;
+      const midX = Math.abs(cx - W / 2) < near, midY = Math.abs(cy - now.height / 2) < near;
+      if (midX) cx = W / 2;
+      if (midY) cy = now.height / 2;
+      $("titlex").value = cx - W / 2;
+      $("titley").value = cy - now.title.homeY;
+      guides(midX, midY);
+    }
+    redraw();
+  }
+
+  function drop() {
+    if (!drag) return;
+    drag = null;
+    box.classList.remove("moving");
+    guides(false, false);
+    settle();
+  }
+  box.addEventListener("pointermove", follow);
+  box.addEventListener("pointerup", e => { follow(e); drop(); });    // 빠르게 놓으면 마지막 움직임이 안 올 수 있어 놓은 자리를 한 번 더 따른다
+  box.addEventListener("pointercancel", drop);
+
+  function settle() {                                        // 라벨 끝에 걸려 멈춘 자리를 실제 값으로 적어 둔다
+    const t = layout().title;
+    if (t) { $("titlex").value = t.cx - W / 2; $("titley").value = t.cy - t.homeY; }
+    remember();
+    redraw();
+  }
+
+  box.addEventListener("keydown", e => {                     // 화살표로 조금씩, Shift를 누르면 크게
+    const move = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key];
+    if (!move) return;
+    e.preventDefault();
+    const step = e.shiftKey ? 20 : 2;
+    $("titlex").value = +$("titlex").value + move[0] * step;
+    $("titley").value = +$("titley").value + move[1] * step;
+    settle();
+  });
+
+  $("titlereset").addEventListener("click", () => {
+    $("titlex").value = $("titley").value = 0;
+    $("titlescale").value = 100;
+    settle();
+  });
 
   // ---------- 저장 ----------
   const toBlob = (canvas, type, quality) => new Promise(done => canvas.toBlob(done, type, quality));    // [Canvas]

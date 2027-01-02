@@ -42,16 +42,18 @@ function wrap(ctx, text, width) {
 const number = n => n <= 20 ? String.fromCodePoint(0x2460 + n - 1) : n + ".";
 
 // 글귀 라벨. 크기와 간격은 실제 라벨 사진에서 잰 값이다.
-function layoutLabel({ title, body, mark, size, titleHeavy, bodyHeavy }) {
+function layoutLabel({ title, body, mark, size, titleHeavy, bodyHeavy, titleX, titleY, titleScale }) {
   const ctx = makeCanvas(1, 1).getContext("2d");
   const items = [];
   const left = 104, right = 60;
-  let y = 112;
+  let y = 112, wide = 0;                                     // wide: 제목에서 가장 긴 줄의 폭
   const titles = title.trim() ? title.trim().split("\n") : [];
   titles.forEach((text, i) => {
     let px = i ? 52.5 : 60;                                  // 둘째 줄부터는 조금 작게
     ctx.font = fontOf(px, titleHeavy);
-    px *= Math.min(1, 760 / ctx.measureText(text).width);    // 긴 제목은 줄여서 한 줄에 넣는다
+    const full = ctx.measureText(text).width, fit = Math.min(1, 760 / full);    // 긴 제목은 줄여서 한 줄에 넣는다
+    px *= fit;
+    wide = Math.max(wide, full * fit);
     items.push({ text, x: W / 2, y: y + 54, px, align: "center", heavy: titleHeavy, bold: titleHeavy ? 0 : 1.2 });
     y += 66;
   });
@@ -73,7 +75,18 @@ function layoutLabel({ title, body, mark, size, titleHeavy, bodyHeavy }) {
   const height = Math.max(W, y + 90);
   const shift = (height - (y + 90)) / 2;                     // 글이 짧으면 세로 가운데로
   items.forEach(i => { i.y += shift; });
-  return { height, items };
+  return { height, items, title: titles.length ? moveTitle(items.slice(0, titles.length), { wide, height, shift, titleX, titleY, titleScale }) : null };
+}
+
+// 제목 묶음을 끌어 놓은 만큼 옮기고 키운다. 글귀 자리는 그대로 두고, 라벨 밖으로는 못 나가게 한다.
+function moveTitle(lines, { wide, height, shift, titleX, titleY, titleScale }) {
+  const tall = 66 * lines.length, homeY = 112 + tall / 2 + shift;                 // homeY: 옮기기 전 제목의 가운데 높이
+  const scale = Math.min(titleScale, (W - 20) / wide, (height - 20) / tall);
+  const w = wide * scale, h = tall * scale;
+  const inside = (v, half, max) => Math.min(Math.max(v, half), max - half);
+  const cx = inside(W / 2 + titleX, w / 2, W), cy = inside(homeY + titleY, h / 2, height);
+  for (const line of lines) { line.x = cx; line.y = cy + (line.y - homeY) * scale; line.px *= scale; }
+  return { cx, cy, w, h, homeY };
 }
 
 // 정사각형 달력. 작게 인쇄해도 읽히도록 칸 선을 빼고 숫자를 크게 둔다.

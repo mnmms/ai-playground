@@ -22,6 +22,11 @@
       <textarea id="title" rows="2">오늘의 마음가짐
 (천천히 가는 연습)</textarea>
       <label class="check"><input type="checkbox" id="titlebold"> 제목 굵게</label>
+      <label for="titlescale">제목 크기</label>
+      <input type="range" id="titlescale" min="50" max="200" value="100">
+      <input type="hidden" id="titlex" value="0">
+      <input type="hidden" id="titley" value="0">
+      <button type="button" id="titlereset">제목 위치와 크기 되돌리기</button>
       <label for="body">글귀</label>
       <textarea id="body" rows="7">일단 시작하자.
 천천히 해도 괜찮아.
@@ -36,7 +41,7 @@
         <option value="dash">-</option>
         <option value="none">없음</option>
       </select>
-      <label for="size">글자 크기</label>
+      <label for="size">글귀 크기</label>
       <input type="range" id="size" min="70" max="150" value="100">
     </section>
 
@@ -91,6 +96,10 @@
   <!-- 오른쪽: 미리보기 -->
   <div id="stage">
     <canvas id="preview" role="img" aria-label="입력한 글의 미리보기"></canvas>
+    <!-- 아래 셋은 화면에만 보이고 저장하는 이미지에는 들어가지 않는다 -->
+    <div id="guide-x" class="guide" hidden></div>
+    <div id="guide-y" class="guide" hidden></div>
+    <div id="titlebox" tabindex="0" role="group" aria-label="제목 위치. 드래그하거나 화살표 키로 옮기기" hidden><i></i><i></i><i></i><i></i></div>
     <p id="caption"></p>
   </div>
 </main>
