@@ -123,7 +123,11 @@ function layoutCalendar({ year, month, memo, memoSpace = 0, red, showHolidays, h
   const days = new Date(year, month, 0).getDate();           // 다음 달 0일 = 이번 달 마지막 날
   const weeks = Math.ceil((first + days) / 7);
   const x = d => 117 + d * 111;
-  items.push({ text: month + "월", x: 82, y: 156, px: 104 });
+  // 같은 크기로 쓰면 "월"이 숫자보다 1.24배 높고 아래로도 내려온다. 위아래 끝이 "1"과 맞게 줄여서 따로 그린다.
+  const ctx = makeCanvas(1, 1).getContext("2d"), px = 104, small = px * 1448 / 1790;    // 1448, 1790: 폰트에서 잰 "1"과 "월"의 높이
+  setFont(ctx, px);
+  items.push({ text: String(month), x: 82, y: 156, px });
+  items.push({ text: "월", x: 82 + ctx.measureText(month).width, y: 156 - small * 162 / 2048, px: small });    // 162/2048: "월"이 글자선 아래로 내려온 만큼
   items.push({ text: String(year), x: 818, y: 156, px: 52, align: "right" });
   [...WEEKDAYS].forEach((text, d) =>
     items.push({ text, x: x(d), y: 260, px: 42, align: "center", red: red && !d }));
@@ -135,7 +139,7 @@ function layoutCalendar({ year, month, memo, memoSpace = 0, red, showHolidays, h
       align: "center", red: (red && cell % 7 === 0) || off.has(`${month}-${day}`) });
   }
   if (memo.trim()) items.push({ text: memo.trim(), x: W / 2, y: 836, px: 42, align: "center", max: 740, space: memoSpace });
-  items.slice(1).forEach(i => { i.heavy = heavy; });         // 맨 앞의 "1월"은 이미 커서 그대로 둔다
+  items.slice(2).forEach(i => { i.heavy = heavy; });         // 맨 앞의 "1월"은 이미 커서 그대로 둔다
   return { height: W, items, soften: 0.5 };                  // 요일 글자가 작아서 번짐을 절반만 준다. 다 주면 "월"이 뭉친다
 }
 
