@@ -32,13 +32,56 @@
     if (saved.mode === "calendar") mode = "calendar";
   } catch { /* 저장 공간을 못 쓰는 환경 */ }
 
-  function remember() {
-    try {
-      const data = { mode };
-      for (const id of FIELDS) data[id] = $(id).type === "checkbox" ? $(id).checked : $(id).value;
-      localStorage.setItem("my-label", JSON.stringify(data));
-    } catch { /* 위와 같음 */ }
+  function read() {                                          // 지금 입력한 것 전부
+    const data = { mode };
+    for (const id of FIELDS) data[id] = $(id).type === "checkbox" ? $(id).checked : $(id).value;
+    return data;
   }
+  function store(data) {
+    try { localStorage.setItem("my-label", JSON.stringify(data)); } catch { /* 위와 같음 */ }
+  }
+
+  // ---------- 되돌리기(Ctrl+Z)와 앞으로 가기(Ctrl+Shift+Z, Ctrl+Y) ----------
+  // 바뀔 때마다 입력 전체를 사진처럼 찍어 쌓아 두고, 그 사진으로 돌아간다. 새로고침하면 쌓아 둔 것은 사라진다.
+  const past = [], future = [];
+  let current = read(), lastChange = "", lastTime = 0;
+
+  function remember() {
+    const data = read(), changed = FIELDS.filter(id => data[id] !== current[id]);
+    store(data);
+    if (changed.length) {
+      // 글자를 이어 치거나 막대를 죽 끄는 동안은 한 번으로 묶는다
+      const name = changed.join(), same = name === lastChange && Date.now() - lastTime < 700 && $(changed[0]).type !== "checkbox";
+      if (!same) past.push(current);
+      if (past.length > 200) past.shift();
+      future.length = 0;
+      lastChange = name;
+      lastTime = Date.now();
+    }
+    current = data;
+  }
+
+  function travel(from, to) {
+    if (drag || !from.length) return;
+    to.push(current);
+    current = from.pop();
+    lastChange = "";
+    for (const id of FIELDS) {
+      if ($(id).type === "checkbox") $(id).checked = current[id];
+      else if ($(id).value !== current[id]) $(id).value = current[id];    // 같은 값은 다시 넣지 않아야 글자 커서가 움직이지 않는다
+    }
+    store(current);
+    show(current.mode);
+  }
+
+  addEventListener("keydown", e => {
+    // 키 글자(e.key)는 한글 자판에서 "ㅋ"이 되므로 자판 위치(e.code)로 본다. 한글을 조합하는 중에는 건드리지 않는다
+    if (!(e.ctrlKey || e.metaKey) || e.altKey || e.isComposing) return;
+    const redo = e.code === "KeyY" || (e.code === "KeyZ" && e.shiftKey);
+    if (!redo && e.code !== "KeyZ") return;
+    e.preventDefault();                                      // 브라우저의 글자 칸 되돌리기 대신 전체를 한 줄로 되돌린다
+    if (redo) travel(future, past); else travel(past, future);
+  });
 
   // ---------- 그리기 ----------
   const look = () => ({ ink: $("ink").value / 100, titleInk: $("titleink").value / 100, fabric: $("fabric").checked, cloth: $("clothcolor").value, letter: $("lettercolor").value, holiday: $("holiday").value });
